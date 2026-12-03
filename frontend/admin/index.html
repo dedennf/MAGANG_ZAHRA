@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Admin | GeoProperti</title>
+  <link rel="stylesheet" href="../vendor/leaflet/leaflet.css" />
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="admin.css" />
+</head>
+<body class="admin">
+
+  <!-- ============ LOGIN ============ -->
+  <section class="login" id="view-login" hidden>
+    <form class="login__card card" id="form-login" autocomplete="on">
+      <div class="login__brand">
+        <img src="../assets/logo/logo-upi.png" alt="Logo Universitas Pendidikan Indonesia" class="login__logo" data-logo-kampus-static />
+        <span class="brand__mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 2 3 7v10l9 5 9-5V7l-9-5Zm0 2.3 6.9 3.8L12 12 5.1 8.1 12 4.3ZM5 9.8l6 3.4v6.6l-6-3.3V9.8Zm8 10V13.2l6-3.4v6.7l-6 3.3Z"/></svg>
+        </span>
+      </div>
+      <h1>Masuk Admin</h1>
+      <p class="muted">Kelola data web GeoProperti.</p>
+      <label class="f"><span>Username</span><input name="username" autocomplete="username" required /></label>
+      <label class="f"><span>Password</span><input name="password" type="password" autocomplete="current-password" required /></label>
+      <p class="form-error" id="login-error" role="alert"></p>
+      <button class="btn" type="submit">Masuk</button>
+      <a href="../" class="muted small">&larr; Kembali ke web</a>
+    </form>
+  </section>
+
+  <section class="login" id="view-nobackend" hidden>
+    <div class="login__card card">
+      <h1>Back end belum berjalan</h1>
+      <p>Halaman admin butuh server back end. Jalankan dulu:</p>
+      <pre class="code">cd backend
+npm install
+npm start</pre>
+      <p class="muted small">Lalu buka <code>http://localhost:3000/admin/</code></p>
+    </div>
+  </section>
+
+  <!-- ============ APLIKASI ============ -->
+  <div class="shell" id="view-app" hidden>
+    <aside class="side">
+      <div class="side__brand">
+        <img src="../assets/logo/logo-upi.png" alt="" class="side__logo" id="side-logo" />
+        <div><strong>GeoProperti</strong><span>Panel Admin</span></div>
+      </div>
+      <nav class="side__nav" aria-label="Menu admin">
+        <button data-tab="identitas" class="is-active"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4 0-8 2-8 5v1h16v-1c0-3-4-5-8-5Z"/></svg>Identitas</button>
+        <button data-tab="listing"><svg viewBox="0 0 24 24"><path d="M4 5h16v2H4V5Zm0 6h16v2H4v-2Zm0 6h16v2H4v-2Z"/></svg>Listing</button>
+        <button data-tab="grid"><svg viewBox="0 0 24 24"><path d="m12 2 5 3v6l-5 3-5-3V5l5-3Zm-6 11 5 3v6l-5-3v-6Zm12 0v6l-5 3v-6l5-3Z"/></svg>Grid harga</button>
+        <button data-tab="model"><svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5Zm0 2.3 6.9 3.8L12 12 5.1 8.1 12 4.3Z"/></svg>Model 3D</button>
+        <button data-tab="raster"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3V5Zm2 2v8l4-4 3 3 4-5 3 4V7H5Z"/></svg>Foto udara</button>
+        <button data-tab="akun"><svg viewBox="0 0 24 24"><path d="M12 1 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-4Zm0 6a2 2 0 0 1 2 2v2h1v6H9v-6h1V9a2 2 0 0 1 2-2Z"/></svg>Akun</button>
+      </nav>
+      <div class="side__foot">
+        <a class="btn btn--ghost btn--sm" href="../" target="_blank" rel="noopener">Lihat web &nearr;</a>
+        <button class="btn btn--ghost btn--sm" id="btn-logout" type="button">Keluar</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- ---------- IDENTITAS ---------- -->
+      <section class="tab" data-panel="identitas">
+        <header class="tab__head">
+          <div><h1>Identitas Pembuat</h1><p class="muted">Tampil di bagian atas, "Tentang Pembuat", dan footer web.</p></div>
+        </header>
+        <div class="two">
+          <form class="card form-grid" id="form-identitas">
+            <label class="f"><span>Nama lengkap</span><input name="nama" maxlength="150" /></label>
+            <label class="f"><span>Nama panggilan</span><input name="panggilan" maxlength="60" /></label>
+            <label class="f"><span>NIM</span><input name="nim" maxlength="30" /></label>
+            <label class="f"><span>Email</span><input name="email" type="email" maxlength="150" /></label>
+            <label class="f"><span>Program studi</span><input name="prodi" maxlength="150" /></label>
+            <label class="f"><span>Fakultas</span><input name="fakultas" maxlength="150" /></label>
+            <label class="f f--wide"><span>Universitas</span><input name="universitas" maxlength="150" /></label>
+            <label class="f"><span>Tempat magang</span><input name="tempat_magang" maxlength="150" /></label>
+            <label class="f"><span>Divisi magang</span><input name="divisi_magang" maxlength="150" /></label>
+            <label class="f f--wide"><span>Periode magang</span><input name="periode_magang" maxlength="100" placeholder="contoh: Agustus–Desember 2026" /></label>
+            <label class="f"><span>Dosen pembimbing</span><input name="pembimbing_akademik" maxlength="150" /></label>
+            <label class="f"><span>Pembimbing lapangan</span><input name="pembimbing_lapangan" maxlength="150" /></label>
+            <div class="f--wide form-actions"><button class="btn" type="submit">Simpan identitas</button></div>
+          </form>
+          <div class="stack">
+            <div class="card uploader">
+              <h3>Logo kampus</h3>
+              <div class="uploader__preview"><img id="prev-logo_kampus" alt="Pratinjau logo" /></div>
+              <div class="uploader__actions">
+                <label class="btn btn--sm">Ganti logo<input type="file" accept=".png,.jpg,.jpeg,.webp,.svg" data-upload="logo_kampus" hidden /></label>
+                <button class="btn btn--ghost btn--sm" type="button" data-reset="logo_kampus">Kembalikan bawaan</button>
+              </div>
+            </div>
+            <div class="card uploader">
+              <h3>Foto pembuat</h3>
+              <div class="uploader__preview uploader__preview--round"><img id="prev-foto" alt="Pratinjau foto" /></div>
+              <div class="uploader__actions">
+                <label class="btn btn--sm">Unggah foto<input type="file" accept=".png,.jpg,.jpeg,.webp" data-upload="foto" hidden /></label>
+                <button class="btn btn--ghost btn--sm" type="button" data-reset="foto">Hapus foto</button>
+              </div>
+              <p class="muted small">Rasio 1:1 disarankan, maksimal 5 MB.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- LISTING ---------- -->
+      <section class="tab" data-panel="listing" hidden>
+        <header class="tab__head">
+          <div><h1>Data Listing</h1><p class="muted" id="listing-count"></p></div>
+          <div class="tab__actions">
+            <button class="btn btn--ghost btn--sm" type="button" id="btn-import">Import CSV</button>
+            <a class="btn btn--ghost btn--sm" href="/api/admin/listings/export.csv">Unduh CSV</a>
+            <button class="btn btn--sm" type="button" id="btn-add-listing">+ Tambah listing</button>
+          </div>
+        </header>
+        <div class="card">
+          <div class="toolbar">
+            <input type="search" id="ls-search" placeholder="Cari ID, nama, zona..." aria-label="Cari listing" />
+            <select id="ls-tipe" aria-label="Filter jenis"><option value="">Semua jenis</option><option value="rumah">Rumah</option><option value="ruko">Ruko</option><option value="kavling">Kavling</option></select>
+          </div>
+          <div class="table-scroll">
+            <table class="table table--admin">
+              <thead><tr><th>ID</th><th>Nama</th><th>Jenis</th><th>Zona</th><th class="num">Tahun</th><th class="num">LT</th><th class="num">Harga/m²</th><th class="num">Total</th><th></th></tr></thead>
+              <tbody id="ls-body"></tbody>
+            </table>
+          </div>
+          <div class="pager"><span class="muted small" id="ls-info"></span>
+            <div class="pager__btns"><button class="btn btn--ghost btn--sm" id="ls-prev" type="button">Sebelumnya</button><button class="btn btn--ghost btn--sm" id="ls-next" type="button">Berikutnya</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- GRID ---------- -->
+      <section class="tab" data-panel="grid" hidden>
+        <header class="tab__head">
+          <div><h1>Grid Harga</h1><p class="muted">Sel heksagon berwarna di peta utama.</p></div>
+        </header>
+        <div class="two">
+          <div class="card">
+            <h3>Data saat ini</h3>
+            <dl class="kv" id="grid-stats"></dl>
+            <div class="form-actions">
+              <a class="btn btn--ghost btn--sm" id="grid-download" download="grid-harga.geojson">Unduh GeoJSON saat ini</a>
+            </div>
+          </div>
+          <form class="card" id="form-grid">
+            <h3>Ganti grid</h3>
+            <p class="muted small">Unggah file GeoJSON (misalnya hasil QGIS). Data lama diganti seluruhnya.</p>
+            <label class="drop"><input type="file" name="file" accept=".geojson,.json" required /><span>Pilih atau seret file .geojson</span></label>
+            <details class="hint"><summary>Format yang diterima</summary>
+<pre class="code">{ "type": "FeatureCollection",
+  "features": [{
+    "type": "Feature",
+    "geometry": { "type": "Polygon", ... },
+    "properties": {
+      "id": "HX-001", "zona": "Pusat", "jumlah_listing": 12,
+      "harga_m2": {
+        "rumah":   { "2024": 18000000, "2025": 19000000 },
+        "ruko":    { "2024": 26000000, "2025": null },
+        "kavling": { "2024": 13000000, "2025": 14000000 }
+      }
+    }
+  }]
+}</pre>
+              <p class="small muted">Koordinat WGS84 (EPSG:4326). Harga boleh <code>null</code> bila tidak ada data, nanti tampil abu-abu.</p>
+            </details>
+            <div class="form-actions"><button class="btn" type="submit">Unggah &amp; ganti</button></div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ---------- MODEL 3D ---------- -->
+      <section class="tab" data-panel="model" hidden>
+        <header class="tab__head">
+          <div><h1>Model 3D</h1><p class="muted">Model rumah hasil Agisoft Metashape (format .glb).</p></div>
+          <div class="tab__actions"><button class="btn btn--sm" type="button" id="btn-add-model">+ Tambah model</button></div>
+        </header>
+        <div class="list-cards" id="model-list"></div>
+
+        <form class="card editor" id="form-model" hidden>
+          <div class="editor__head">
+            <h2 id="model-form-title">Tambah model</h2>
+            <button class="btn btn--ghost btn--sm" type="button" data-close-editor>Tutup</button>
+          </div>
+          <div class="editor__grid">
+            <div class="stack">
+              <div class="form-grid">
+                <label class="f"><span>ID</span><input name="id" maxlength="40" pattern="[A-Za-z0-9_\-]+" placeholder="otomatis bila kosong" /></label>
+                <label class="f"><span>Jenis</span><select name="tipe"><option value="rumah">Rumah</option><option value="ruko">Ruko</option><option value="kavling">Kavling</option></select></label>
+                <label class="f f--wide"><span>Nama model *</span><input name="nama" required maxlength="150" /></label>
+                <label class="f f--wide"><span>Deskripsi</span><textarea name="deskripsi" rows="3" maxlength="2000"></textarea></label>
+                <label class="f f--wide"><span>File model (.glb) <em id="model-file-note" class="muted small"></em></span><input type="file" name="file" accept=".glb" /></label>
+                <label class="f f--wide"><span>Gambar poster (opsional, tampil saat memuat)</span><input type="file" name="poster" accept=".jpg,.jpeg,.png,.webp" /></label>
+              </div>
+              <fieldset class="fs"><legend>Data pemotretan</legend>
+                <div class="form-grid">
+                  <label class="f"><span>Tanggal akuisisi</span><input name="ak_tanggal" type="date" /></label>
+                  <label class="f"><span>Wahana / drone</span><input name="ak_wahana" maxlength="100" /></label>
+                  <label class="f"><span>Jumlah foto</span><input name="ak_jumlah_foto" inputmode="numeric" /></label>
+                  <label class="f"><span>GSD (cm/px)</span><input name="ak_gsd_cm" inputmode="decimal" /></label>
+                  <label class="f"><span>Jumlah face</span><input name="ak_jumlah_face" inputmode="numeric" /></label>
+                  <label class="f"><span>Software</span><input name="ak_software" maxlength="100" /></label>
+                </div>
+              </fieldset>
+              <fieldset class="fs"><legend>Lokasi (klik peta untuk memindah)</legend>
+                <div class="form-grid">
+                  <label class="f"><span>Latitude *</span><input name="lat" required inputmode="decimal" /></label>
+                  <label class="f"><span>Longitude *</span><input name="lng" required inputmode="decimal" /></label>
+                </div>
+                <div class="picker" id="model-picker"></div>
+              </fieldset>
+            </div>
+            <div class="stack">
+              <div class="mv-box">
+                <model-viewer id="mv-admin" camera-controls touch-action="pan-y" shadow-intensity="1" environment-image="neutral" alt="Pratinjau model"></model-viewer>
+                <p class="mv-box__hint" id="mv-hint">Pilih file .glb untuk melihat pratinjau.</p>
+              </div>
+              <fieldset class="fs"><legend>Label pada model</legend>
+                <p class="muted small">Tekan tombol di bawah, lalu klik bagian model yang ingin diberi label.</p>
+                <button class="btn btn--ghost btn--sm" type="button" id="btn-add-hotspot" aria-pressed="false">+ Tambah label dengan klik model</button>
+                <ol class="hs-list" id="hs-list"></ol>
+              </fieldset>
+            </div>
+          </div>
+          <p class="form-error" id="model-error" role="alert"></p>
+          <div class="form-actions">
+            <button class="btn" type="submit">Simpan model</button>
+            <button class="btn btn--danger btn--sm" type="button" id="btn-del-model" hidden>Hapus model</button>
+            <span class="progress" id="model-progress" hidden><span></span></span>
+          </div>
+        </form>
+      </section>
+
+      <!-- ---------- FOTO UDARA ---------- -->
+      <section class="tab" data-panel="raster" hidden>
+        <header class="tab__head">
+          <div><h1>Foto Udara</h1><p class="muted">Ortomosaik dan DEM hasil Agisoft Metashape.</p></div>
+          <div class="tab__actions"><button class="btn btn--sm" type="button" id="btn-add-raster">+ Tambah lapisan</button></div>
+        </header>
+        <div class="list-cards" id="raster-list"></div>
+
+        <form class="card editor" id="form-raster" hidden>
+          <div class="editor__head">
+            <h2 id="raster-form-title">Tambah lapisan</h2>
+            <button class="btn btn--ghost btn--sm" type="button" data-close-editor>Tutup</button>
+          </div>
+          <div class="editor__grid">
+            <div class="stack">
+              <div class="form-grid">
+                <label class="f"><span>Jenis *</span><select name="jenis"><option value="ortho">Ortomosaik</option><option value="dem">DEM / elevasi</option></select></label>
+                <label class="f"><span>Nama</span><input name="nama" maxlength="150" /></label>
+                <label class="f"><span>Tanggal akuisisi</span><input name="tanggal" type="date" /></label>
+                <label class="f"><span>Format</span><select name="format"><option value="image">Gambar tunggal (PNG/JPG)</option><option value="tiles">Tile {z}/{x}/{y}</option></select></label>
+                <label class="f f--wide" data-show="image"><span>File gambar <em id="raster-file-note" class="muted small"></em></span><input type="file" name="file" accept=".png,.jpg,.jpeg,.webp" /></label>
+                <label class="f f--wide" data-show="tiles"><span>Pola URL tile</span><input name="url" placeholder="uploads/tiles/ortho/{z}/{x}/{y}.png" /></label>
+                <label class="f" data-show="tiles"><span>Zoom maksimum</span><input name="max_zoom" inputmode="numeric" placeholder="21" /></label>
+                <label class="f check" data-show="tiles"><input type="checkbox" name="tms" /> Skema TMS (y terbalik)</label>
+              </div>
+              <fieldset class="fs"><legend>Batas koordinat (WGS84)</legend>
+                <p class="muted small">Isi dari <code>gdalinfo</code>, atau tekan "Gambar di peta" lalu klik dua pojok berseberangan.</p>
+                <div class="form-grid form-grid--4">
+                  <label class="f"><span>Utara (lat)</span><input name="n" inputmode="decimal" required /></label>
+                  <label class="f"><span>Selatan (lat)</span><input name="s" inputmode="decimal" required /></label>
+                  <label class="f"><span>Barat (lng)</span><input name="w" inputmode="decimal" required /></label>
+                  <label class="f"><span>Timur (lng)</span><input name="e" inputmode="decimal" required /></label>
+                </div>
+              </fieldset>
+              <fieldset class="fs" data-show-jenis="dem"><legend>Legenda elevasi</legend>
+                <div class="form-grid form-grid--3">
+                  <label class="f"><span>Minimum</span><input name="lg_min" inputmode="decimal" /></label>
+                  <label class="f"><span>Maksimum</span><input name="lg_max" inputmode="decimal" /></label>
+                  <label class="f"><span>Satuan</span><input name="lg_satuan" placeholder="m" maxlength="30" /></label>
+                </div>
+              </fieldset>
+            </div>
+            <div class="stack">
+              <div class="picker picker--tall" id="raster-picker"></div>
+              <button class="btn btn--ghost btn--sm" type="button" id="btn-draw-bounds" aria-pressed="false">Gambar batas di peta</button>
+            </div>
+          </div>
+          <p class="form-error" id="raster-error" role="alert"></p>
+          <div class="form-actions">
+            <button class="btn" type="submit">Simpan lapisan</button>
+            <button class="btn btn--danger btn--sm" type="button" id="btn-del-raster" hidden>Hapus lapisan</button>
+            <span class="progress" id="raster-progress" hidden><span></span></span>
+          </div>
+        </form>
+      </section>
+
+      <!-- ---------- AKUN ---------- -->
+      <section class="tab" data-panel="akun" hidden>
+        <header class="tab__head"><div><h1>Akun</h1><p class="muted">Masuk sebagai <strong id="akun-user"></strong></p></div></header>
+        <form class="card form-narrow" id="form-password">
+          <h3>Ganti password</h3>
+          <label class="f"><span>Password lama</span><input name="lama" type="password" autocomplete="current-password" required /></label>
+          <label class="f"><span>Password baru (min. 8 karakter)</span><input name="baru" type="password" autocomplete="new-password" minlength="8" required /></label>
+          <label class="f"><span>Ulangi password baru</span><input name="ulang" type="password" autocomplete="new-password" minlength="8" required /></label>
+          <div class="form-actions"><button class="btn" type="submit">Simpan password</button></div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- ============ DIALOG LISTING ============ -->
+  <dialog class="dlg" id="dlg-listing">
+    <form method="dialog" class="dlg__body" id="form-listing">
+      <div class="editor__head"><h2 id="listing-form-title">Tambah listing</h2><button class="btn btn--ghost btn--sm" value="cancel" formnovalidate>Tutup</button></div>
+      <div class="editor__grid">
+        <div class="form-grid">
+          <label class="f"><span>ID</span><input name="id" maxlength="40" pattern="[A-Za-z0-9_\-]+" placeholder="otomatis bila kosong" /></label>
+          <label class="f"><span>Jenis *</span><select name="tipe"><option value="rumah">Rumah</option><option value="ruko">Ruko</option><option value="kavling">Kavling</option></select></label>
+          <label class="f f--wide"><span>Nama *</span><input name="nama" required maxlength="150" /></label>
+          <label class="f"><span>Tahun data *</span><input name="tahun" inputmode="numeric" required /></label>
+          <label class="f"><span>Zona</span><input name="zona" maxlength="60" list="zona-list" /></label>
+          <label class="f"><span>Luas tanah (m²) *</span><input name="luas_tanah" inputmode="decimal" required /></label>
+          <label class="f"><span>Luas bangunan (m²)</span><input name="luas_bangunan" inputmode="decimal" /></label>
+          <label class="f"><span>Harga / m² (Rp)</span><input name="harga_m2" inputmode="numeric" /></label>
+          <label class="f"><span>Harga total (Rp)</span><input name="harga_total" inputmode="numeric" /></label>
+          <p class="f--wide muted small" style="margin:0">Cukup isi salah satu harga, yang lain dihitung otomatis.</p>
+          <label class="f"><span>Latitude *</span><input name="lat" inputmode="decimal" required /></label>
+          <label class="f"><span>Longitude *</span><input name="lng" inputmode="decimal" required /></label>
+        </div>
+        <div class="picker" id="listing-picker"></div>
+      </div>
+      <datalist id="zona-list"></datalist>
+      <p class="form-error" id="listing-error" role="alert"></p>
+      <div class="form-actions"><button class="btn" value="save" type="submit">Simpan</button></div>
+    </form>
+  </dialog>
+
+  <!-- ============ DIALOG IMPORT ============ -->
+  <dialog class="dlg dlg--sm" id="dlg-import">
+    <form method="dialog" class="dlg__body" id="form-import">
+      <div class="editor__head"><h2>Import CSV</h2><button class="btn btn--ghost btn--sm" value="cancel" formnovalidate>Tutup</button></div>
+      <p class="muted small">Kolom: <code>id, nama, tipe, tahun, zona, lat, lng, luas_tanah, luas_bangunan, harga_m2, harga_total</code>. Pemisah koma atau titik koma (Excel) sama-sama bisa.</p>
+      <a class="small" href="#" id="dl-template">Unduh template CSV</a>
+      <label class="drop"><input type="file" name="file" accept=".csv,.txt" required /><span>Pilih file .csv</span></label>
+      <fieldset class="fs"><legend>Cara import</legend>
+        <label class="check"><input type="radio" name="mode" value="append" checked /> Tambah / perbarui (ID sama ditimpa)</label>
+        <label class="check"><input type="radio" name="mode" value="replace" /> Ganti semua data lama</label>
+      </fieldset>
+      <p class="form-error" id="import-error" role="alert"></p>
+      <div class="form-actions"><button class="btn" value="go" type="submit">Import</button></div>
+    </form>
+  </dialog>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="../vendor/leaflet/leaflet.js"></script>
+  <script src="../vendor/model-viewer/model-viewer-umd.min.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

@@ -1,7 +1,6 @@
 /**
- * Lapisan akses data. Front end hanya memanggil fungsi di sini,
- * jadi saat back end siap cukup ganti DATA_MODE di config.js.
- * Bentuk respons API harus sama dengan file di data/ (lihat docs/API_CONTRACT.md).
+ * Lapisan akses data. Front end hanya memanggil fungsi di sini.
+ * Bentuk respons API sama dengan file di data/ (lihat docs/API_CONTRACT.md).
  */
 window.DataAPI = (function () {
   const cfg = window.APP_CONFIG;
@@ -12,24 +11,36 @@ window.DataAPI = (function () {
     return res.json();
   }
 
-  const isApi = () => cfg.DATA_MODE === 'api';
+  // Tentukan sekali: pakai back end atau file statis
+  let modePromise = null;
+  function mode() {
+    if (!modePromise) {
+      modePromise = cfg.DATA_MODE !== 'auto'
+        ? Promise.resolve(cfg.DATA_MODE)
+        : fetch(`${cfg.API_BASE_URL}/health`, { cache: 'no-store' })
+            .then((r) => (r.ok ? 'api' : 'static'))
+            .catch(() => 'static');
+    }
+    return modePromise;
+  }
+
+  async function load(apiPath, staticPath) {
+    return (await mode()) === 'api' ? getJSON(cfg.API_BASE_URL + apiPath) : getJSON(staticPath);
+  }
 
   return {
+    mode,
+    /** Identitas pembuat */
+    async getIdentity() {
+      return (await mode()) === 'api' ? getJSON(`${cfg.API_BASE_URL}/identity`) : (cfg.IDENTITAS || {});
+    },
     /** GeoJSON FeatureCollection grid heksagon */
-    getGrid() {
-      return getJSON(isApi() ? `${cfg.API_BASE_URL}/grid` : 'data/grid.geojson');
-    },
+    getGrid: () => load('/grid', 'data/grid.geojson'),
     /** { meta, data: Listing[] } */
-    getListings() {
-      return getJSON(isApi() ? `${cfg.API_BASE_URL}/listings` : 'data/listings.json');
-    },
+    getListings: () => load('/listings', 'data/listings.json'),
     /** { meta, data: Model3D[] } – model hasil Agisoft Metashape */
-    getModels() {
-      return getJSON(isApi() ? `${cfg.API_BASE_URL}/models` : 'data/models.json');
-    },
+    getModels: () => load('/models', 'data/models.json'),
     /** { meta, data: Raster[] } – ortomosaik & DEM hasil Agisoft Metashape */
-    getRasters() {
-      return getJSON(isApi() ? `${cfg.API_BASE_URL}/rasters` : 'data/rasters.json');
-    },
+    getRasters: () => load('/rasters', 'data/rasters.json'),
   };
 })();

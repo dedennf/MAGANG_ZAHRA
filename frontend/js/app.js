@@ -21,29 +21,35 @@
 
   // ---------- Util format ----------
   const fmtRp = (v) => 'Rp ' + Math.round(v).toLocaleString('id-ID');
-  const fmtJt = (v) => 'Rp ' + (v / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt';
+  const fmtJt = (v) => v == null || !Number.isFinite(v) ? 'tidak ada data' : 'Rp ' + (v / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt';
   const fmtM = (v) => v >= 1e9
     ? 'Rp ' + (v / 1e9).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' M'
     : fmtJt(v);
   const fmtPct = (v) => (v >= 0 ? '+' : '') + (v * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + '%';
-  const mean = (a) => a.reduce((s, x) => s + x, 0) / (a.length || 1);
+  const valid = (a) => a.filter((x) => x != null && Number.isFinite(x));
+  const mean = (a) => { const v = valid(a); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
   const median = (a) => {
-    const s = [...a].sort((x, y) => x - y); const m = Math.floor(s.length / 2);
+    const s = valid(a).sort((x, y) => x - y); if (!s.length) return null; const m = Math.floor(s.length / 2);
     return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
   };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const $ = (sel) => document.querySelector(sel);
 
-  const priceOf = (f, tipe = state.tipe, tahun = state.tahun) => f.properties.harga_m2[tipe][tahun];
+  const priceOf = (f, tipe = state.tipe, tahun = state.tahun) => {
+    const v = f.properties.harga_m2?.[tipe]?.[tahun];
+    return v == null || v === '' ? null : Number(v);
+  };
 
   // ---------- Klasifikasi kuantil ----------
   function quantileBreaks(values, k) {
-    const s = [...values].sort((a, b) => a - b);
+    const s = valid(values).sort((a, b) => a - b);
+    if (!s.length) return [];
     const br = [];
     for (let i = 1; i < k; i++) br.push(s[Math.floor((i / k) * s.length)]);
     return br; // k-1 batas
   }
   function colorFor(v) {
+    if (v == null) return cfg.NODATA_COLOR || '#cfd6dd';
     let i = 0;
     while (i < state.breaks.length && v >= state.breaks[i]) i++;
     return cfg.COLORS[i];
@@ -156,7 +162,7 @@
       <table>
         <tr><td>Zona</td><td>${esc(p.zona)}</td></tr>
         <tr><td>Harga / m² (${state.tahun})</td><td>${fmtJt(now)}</td></tr>
-        ${prev ? `<tr><td>Perubahan</td><td>${fmtPct(now / prev - 1)}</td></tr>` : ''}
+        ${prev && now != null ? `<tr><td>Perubahan</td><td>${fmtPct(now / prev - 1)}</td></tr>` : ''}
         <tr><td>Jumlah listing</td><td>${p.jumlah_listing}</td></tr>
       </table>`;
   }
@@ -205,13 +211,19 @@
   // ---------- Legenda ----------
   function renderLegend() {
     const c = cfg.COLORS, b = state.breaks;
+    const adaKosong = state.grid.features.some((f) => priceOf(f) == null);
+    const kosongRow = adaKosong ? `<li><i style="background:${cfg.NODATA_COLOR || '#cfd6dd'}"></i>Tidak ada data</li>` : '';
+    if (!b.length) {
+      $('#legend').innerHTML = `<h4>Harga / m² &middot; ${cfg.TYPE_LABELS[state.tipe]} ${state.tahun}</h4><ul>${kosongRow}</ul>`;
+      return;
+    }
     const rows = c.map((col, i) => {
       let label;
       if (i === 0) label = `&lt; ${fmtJt(b[0])}`;
       else if (i === c.length - 1) label = `&ge; ${fmtJt(b[i - 1])}`;
       else label = `${fmtJt(b[i - 1])} &ndash; ${fmtJt(b[i])}`;
       return `<li><i style="background:${col}"></i>${label}</li>`;
-    }).join('');
+    }).join('') + kosongRow;
     let html = `<h4>Harga / m² &middot; ${cfg.TYPE_LABELS[state.tipe]} ${state.tahun}</h4><ul>${rows}</ul>`;
     if (map.hasLayer(listingLayer)) {
       html += `<h4 style="margin-top:.5rem">Titik listing</h4><ul>` +
@@ -232,9 +244,9 @@
   function renderInfo(f) {
     const p = f.properties;
     const vals = state.years.map((y) => priceOf(f, state.tipe, y));
-    const max = Math.max(...vals);
+    const max = Math.max(...valid(vals), 1);
     const spark = vals.map((v, i) =>
-      `<span class="${state.years[i] === state.tahun ? 'is-on' : ''}" style="height:${(v / max) * 100}%" title="${state.years[i]}: ${fmtJt(v)}"></span>`
+      `<span class="${state.years[i] === state.tahun ? 'is-on' : ''}" style="height:${v == null ? 2 : (v / max) * 100}%" title="${state.years[i]}: ${fmtJt(v)}"></span>`
     ).join('');
     $('#info').innerHTML = `
       <h4>Sel ${esc(p.id)} &middot; Zona ${esc(p.zona)}</h4>
@@ -258,7 +270,8 @@
       (z[f.properties.zona] ||= []).push(priceOf(f, tipe, tahun));
     });
     return Object.entries(z)
-      .map(([zona, arr]) => ({ zona, avg: mean(arr), n: arr.length }))
+      .map(([zona, arr]) => ({ zona, avg: mean(arr), n: valid(arr).length }))
+      .filter((z) => z.avg != null)
       .sort((a, b) => b.avg - a.avg);
   }
 
@@ -272,34 +285,39 @@
     const idx = state.years.indexOf(state.tahun);
     if (idx > 0) {
       const prev = mean(state.grid.features.map((f) => priceOf(f, state.tipe, state.tahun - 1)));
-      const g = avg / prev - 1;
-      $('#kpi-yoy').innerHTML = `<span class="${g >= 0 ? 'up' : 'down'}">${fmtPct(g)}</span>`;
-      $('#kpi-yoy-hint').textContent = `dibanding ${state.tahun - 1}`;
+      const g = avg != null && prev ? avg / prev - 1 : null;
+      if (g == null) { $('#kpi-yoy').textContent = '–'; $('#kpi-yoy-hint').textContent = 'data tahun lalu tidak lengkap'; }
+      else $('#kpi-yoy').innerHTML = `<span class="${g >= 0 ? 'up' : 'down'}">${fmtPct(g)}</span>`;
+      if (g != null) $('#kpi-yoy-hint').textContent = `dibanding ${state.tahun - 1}`;
     } else {
       $('#kpi-yoy').textContent = '–';
       $('#kpi-yoy-hint').textContent = 'tahun awal data';
     }
     const zs = zoneStats();
-    $('#kpi-top').textContent = zs[0].zona;
-    $('#kpi-top-hint').textContent = `rata-rata ${fmtJt(zs[0].avg)} / m²`;
+    $('#kpi-top').textContent = zs.length ? zs[0].zona : '–';
+    $('#kpi-top-hint').textContent = zs.length ? `rata-rata ${fmtJt(zs[0].avg)} / m²` : 'belum ada data';
   }
 
   function renderInsights() {
     const zs = zoneStats();
+    if (!zs.length) {
+      $('#insight-list').innerHTML = `<li><span>Belum ada data harga untuk ${cfg.TYPE_LABELS[state.tipe].toLowerCase()} tahun ${state.tahun}.</span></li>`;
+      return;
+    }
     const top = zs[0], low = zs.at(-1);
     const first = state.years[0], last = state.years.at(-1);
     const growth = Object.keys(cfg.TYPE_LABELS).map((t) => {
       const a = mean(state.grid.features.map((f) => priceOf(f, t, first)));
       const b = mean(state.grid.features.map((f) => priceOf(f, t, last)));
-      return { t, g: b / a - 1 };
-    }).sort((a, b) => b.g - a.g);
+      return { t, g: a && b != null ? b / a - 1 : null };
+    }).filter((x) => x.g != null).sort((a, b) => b.g - a.g);
 
     const items = [
       `Zona <strong>${top.zona}</strong> menjadi yang termahal untuk ${cfg.TYPE_LABELS[state.tipe].toLowerCase()} pada ${state.tahun}, rata-rata ${fmtJt(top.avg)} per m².`,
       `Selisih zona termahal dan termurah (${low.zona}) mencapai <strong>${(top.avg / low.avg).toLocaleString('id-ID', { maximumFractionDigits: 1 })}x</strong>.`,
-      `Sepanjang ${first}&ndash;${last}, kenaikan rata-rata tertinggi ada pada <strong>${cfg.TYPE_LABELS[growth[0].t]}</strong> (${fmtPct(growth[0].g)}).`,
-      `Ada ${state.grid.features.length} sel grid dan ${state.listings.length} titik listing contoh dalam area studi.`,
-    ];
+      growth.length && first !== last ? `Sepanjang ${first}&ndash;${last}, kenaikan rata-rata tertinggi ada pada <strong>${cfg.TYPE_LABELS[growth[0].t]}</strong> (${fmtPct(growth[0].g)}).` : null,
+      `Ada ${state.grid.features.length} sel grid dan ${state.listings.length} titik listing dalam area studi.`,
+    ].filter(Boolean);
     $('#insight-list').innerHTML = items.map((t) => `<li><span>${t}</span></li>`).join('');
   }
 

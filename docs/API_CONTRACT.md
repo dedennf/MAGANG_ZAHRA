@@ -1,8 +1,12 @@
 # Kontrak API (rancangan untuk tahap back end)
 
-Front end saat ini membaca file statis di `frontend/data/`. Back end nanti cukup
-menyediakan endpoint dengan **bentuk respons yang sama**, lalu ubah
-`DATA_MODE: 'api'` di `frontend/js/config.js`.
+Back end (`backend/`) menyediakan endpoint di bawah dengan **bentuk respons yang sama** seperti
+file statis di `frontend/data/`. Dengan `DATA_MODE: 'auto'` (bawaan), front end otomatis memakai API
+kalau back end berjalan, dan kembali ke file statis kalau tidak.
+
+## `GET /api/identity`
+Identitas pembuat: `{ nama, panggilan, nim, prodi, fakultas, universitas, email, tempat_magang,
+divisi_magang, periode_magang, pembimbing_akademik, pembimbing_lapangan, logo_kampus, foto }`.
 
 ## `GET /api/grid`
 GeoJSON `FeatureCollection` grid heksagon.
@@ -45,3 +49,31 @@ Sama dengan `frontend/data/models.json`: `{ meta, data: [{ id, nama, file, poste
 
 ## `GET /api/rasters`
 Sama dengan `frontend/data/rasters.json`: `{ meta, data: [{ id, nama, jenis: "ortho"|"dem", format: "image"|"tiles", url, bounds, tms?, max_zoom?, legenda?, tanggal }] }`.
+
+---
+
+# API Admin (wajib login)
+
+Semua di bawah `/api/admin`. Login membuat cookie sesi `sid` (HttpOnly, SameSite=Strict).
+Setiap permintaan selain GET wajib membawa header `X-Requested-With: fetch`.
+Error dikembalikan sebagai `{ "error": "pesan" }`.
+
+| Metode | Path | Keterangan |
+|---|---|---|
+| POST | `/login` | `{ username, password }` |
+| POST | `/logout` | |
+| GET | `/me` | cek sesi |
+| PUT | `/password` | `{ lama, baru }` (min. 8 karakter) |
+| PUT | `/identity` | ubah identitas (JSON) |
+| POST / DELETE | `/identity/logo_kampus`, `/identity/foto` | unggah (multipart `file`) / kembalikan bawaan |
+| GET / POST | `/listings` | daftar / tambah |
+| PUT / DELETE | `/listings/:id` | ubah / hapus |
+| POST | `/listings/import` | multipart `file` (CSV) + `mode` = `append` atau `replace` |
+| GET | `/listings/export.csv` | unduh semua listing |
+| PUT | `/grid` | multipart `file` (GeoJSON), mengganti seluruh grid |
+| POST | `/models` | multipart: `data` (JSON) + `file` (.glb) + `poster` (opsional) |
+| PUT / DELETE | `/models/:id` | file boleh tidak dikirim saat ubah |
+| POST | `/rasters` | multipart: `data` (JSON) + `file` (PNG/JPG) atau `data.format = "tiles"` + `data.url` |
+| PUT / DELETE | `/rasters/:id` | |
+
+Batas ukuran unggahan: model 150 MB, gambar foto udara 80 MB, logo/foto/poster 5 MB, CSV 10 MB, GeoJSON 30 MB.

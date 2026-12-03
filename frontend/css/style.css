@@ -346,3 +346,5 @@ img[data-logo-kampus].is-missing + .campus__fallback { display: grid; }
 
 /* Logo UPI berlatar putih: dibaurkan dengan latar terang tanpa mengubah file aslinya */
 img[data-logo-kampus] { mix-blend-mode: multiply; }
+
+.footer__links { display: flex; flex-direction: column; align-items: flex-end; gap: .25rem; }

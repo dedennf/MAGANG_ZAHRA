@@ -2,9 +2,10 @@
  * Mengisi identitas pembuat dan logo kampus dari APP_CONFIG.IDENTITAS.
  * Elemen yang diisi: [data-id="..."], [data-logo-kampus], [data-foto], [data-avatar].
  */
-(function () {
+(async function () {
   'use strict';
-  const id = window.APP_CONFIG.IDENTITAS || {};
+  let id;
+  try { id = await window.DataAPI.getIdentity(); } catch (e) { id = window.APP_CONFIG.IDENTITAS || {}; }
   const KOSONG = '<span class="todo">[belum diisi]</span>';
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const val = (k) => (id[k] === null || id[k] === undefined || id[k] === '') ? KOSONG : esc(id[k]);

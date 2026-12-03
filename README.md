@@ -3,8 +3,8 @@
 Prototipe web peta interaktif harga properti per m² bergaya artikel geodata,
 sebagai luaran magang di PT Jaya Real Property.
 
-> **Status:** Tahap 1 (front end / UI-UX) selesai. Semua angka masih **data contoh sintetis**,
-> bukan data resmi perusahaan. Tahap berikutnya: back end + data asli.
+> **Status:** Front end dan back end (dengan halaman admin) sudah jalan. Isi awal database masih
+> **data contoh sintetis**, bukan data resmi perusahaan. Ganti lewat halaman admin.
 
 ## Fitur front end
 - Hero artikel + byline + label prototipe
@@ -20,18 +20,43 @@ sebagai luaran magang di PT Jaya Real Property.
 - Metodologi + batasan data
 - Responsif (desktop / tablet / HP), navigasi keyboard
 
-## Identitas pembuat & logo UPI
-- Isi data diri di `frontend/js/config.js` bagian `IDENTITAS` (nama, NIM, prodi, fakultas,
-  periode magang, pembimbing). Kolom yang masih `null` tampil sebagai **[belum diisi]**.
-- Taruh logo resmi UPI di `frontend/assets/logo/logo-upi.png` (dan foto opsional `foto-pembuat.jpg`).
-  Identitas dan logo tampil di navbar, byline, bagian "Tentang Pembuat", dan footer.
+## Menjalankan (dengan back end, disarankan)
+Butuh **Node.js 22.13 atau lebih baru** (database SQLite sudah bawaan Node, tidak perlu instal database).
+```bash
+cd backend
+npm install
+npm start
+```
+- Web: http://localhost:3000
+- Admin: http://localhost:3000/admin/
 
-## Menjalankan
+Saat pertama kali jalan, terminal mencetak **username dan password admin** acak. Simpan, lalu ganti
+lewat menu **Akun**. Bisa juga menentukan sendiri dengan file `backend/.env` (contoh di `.env.example`).
+Kalau lupa password, jalankan sekali dengan `ADMIN_PASSWORD=passwordbaru npm start`.
+
+## Yang bisa diganti lewat halaman admin
+| Menu | Isi |
+|---|---|
+| Identitas | nama, NIM, prodi, fakultas, periode, pembimbing, logo kampus, foto |
+| Listing | tambah/ubah/hapus satu per satu (lokasi tinggal klik di peta), import & unduh CSV |
+| Grid harga | ganti grid heksagon dengan file GeoJSON |
+| Model 3D | unggah .glb dari Metashape, data pemotretan, lokasi, label (klik langsung di model) |
+| Foto udara | unggah ortomosaik/DEM, atur batas koordinat (bisa digambar di peta), legenda elevasi |
+| Akun | ganti password |
+
+Semua data tersimpan di `backend/storage/` (database `data.db` + folder `uploads/`).
+**Folder ini yang perlu di-backup.** Folder ini tidak ikut ke git.
+
+## Menjalankan tanpa back end (hanya tampilan)
 ```bash
 cd frontend && python3 -m http.server 8000
-# buka http://localhost:8000
 ```
-(Jangan buka `index.html` langsung via file://, karena data dimuat dengan fetch.)
+Web memakai data contoh di `frontend/data/` dan identitas di `frontend/js/config.js`. Halaman admin tidak bisa dipakai.
+
+## Tes
+```bash
+cd backend && npm test
+```
 
 ## Struktur
 ```
@@ -45,9 +70,21 @@ frontend/
   models/          # model 3D .glb (placeholder)
   rasters/         # ortomosaik & DEM (placeholder)
   vendor/          # Leaflet 1.9.4, Chart.js 4.4.4, model-viewer 4.4.0 (lokal, tanpa CDN)
+  admin/           # halaman admin (index.html, admin.js, admin.css)
+backend/
+  server.js        # Express: web + API + admin
+  src/             # db (SQLite), auth, validasi data, unggahan, route
+  test/            # tes API
+  storage/         # database + file unggahan (dibuat otomatis, tidak masuk git)
 scripts/generate-dummy-data.js
 docs/API_CONTRACT.md      # bentuk data yang harus disediakan back end
 docs/METASHAPE_EXPORT.md  # cara ekspor model 3D, ortomosaik, DEM dari Metashape
 ```
 
-Regenerasi data contoh: `node scripts/generate-dummy-data.js`
+Regenerasi data contoh: `node   admin/           # halaman admin (index.html, admin.js, admin.css)
+backend/
+  server.js        # Express: web + API + admin
+  src/             # db (SQLite), auth, validasi data, unggahan, route
+  test/            # tes API
+  storage/         # database + file unggahan (dibuat otomatis, tidak masuk git)
+scripts/generate-dummy-data.js`

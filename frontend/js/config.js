@@ -2,11 +2,14 @@
  * Konfigurasi front end.
  *
  * DATA_MODE:
- *   "static" -> baca file JSON di folder data/ (prototipe, tanpa server)
- *   "api"    -> ambil dari back end di API_BASE_URL (dipakai setelah back end jadi)
+ *   "auto"   -> pakai back end kalau tersedia (/api/health), kalau tidak pakai file statis
+ *   "static" -> selalu baca file JSON di folder data/ (tanpa server back end)
+ *   "api"    -> selalu ambil dari back end di API_BASE_URL
  */
 window.APP_CONFIG = {
-  /* ---------- IDENTITAS PEMBUAT (ubah di sini saja) ----------
+  /* ---------- IDENTITAS PEMBUAT ----------
+     Kalau back end jalan, identitas diambil dari database (diubah lewat /admin).
+     Nilai di bawah hanya dipakai saat web dibuka tanpa back end.
      Nilai null akan tampil sebagai "[belum diisi]" agar mudah ketahuan. */
   IDENTITAS: {
     nama: null,                 // nama lengkap, contoh: 'Zahra ...'
@@ -25,13 +28,14 @@ window.APP_CONFIG = {
     foto: 'assets/logo/foto-pembuat.jpg',
   },
 
-  DATA_MODE: 'static',
+  DATA_MODE: 'auto',
   API_BASE_URL: '/api',
 
   MAP_CENTER: [-6.274, 106.72],
   MAP_ZOOM: 14,
 
   // Palet sekuensial 6 kelas (terang -> gelap = murah -> mahal)
+  NODATA_COLOR: '#cfd6dd',
   COLORS: ['#fff3c4', '#fdd49e', '#fc9f67', '#e8604c', '#b8304f', '#6b1a4f'],
 
   TYPE_COLORS: { rumah: '#0f6b5c', ruko: '#d1492a', kavling: '#6a4bd1' },
