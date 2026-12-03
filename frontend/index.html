@@ -17,12 +17,19 @@
   <!-- ============ NAVBAR ============ -->
   <header class="nav" id="top">
     <div class="container nav__inner">
+      <div class="brand-group">
+      <a class="campus" href="#tentang" aria-label="Universitas Pendidikan Indonesia">
+        <img class="campus__logo" data-logo-kampus alt="Logo Universitas Pendidikan Indonesia" width="36" height="36" />
+        <span class="campus__fallback" aria-hidden="true">UPI</span>
+      </a>
+      <span class="brand-divider" aria-hidden="true"></span>
       <a class="brand" href="#top" aria-label="Beranda">
         <span class="brand__mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 2 3 7v10l9 5 9-5V7l-9-5Zm0 2.3 6.9 3.8L12 12 5.1 8.1 12 4.3ZM5 9.8l6 3.4v6.6l-6-3.3V9.8Zm8 10V13.2l6-3.4v6.7l-6 3.3Z"/></svg>
         </span>
         <span class="brand__text">Geo<strong>Properti</strong></span>
       </a>
+      </div>
       <button class="nav__toggle" aria-expanded="false" aria-controls="nav-menu" aria-label="Buka menu">
         <span></span><span></span><span></span>
       </button>
@@ -33,6 +40,7 @@
         <a href="#tren">Tren</a>
         <a href="#data">Data</a>
         <a href="#metodologi">Metodologi</a>
+        <a href="#tentang">Pembuat</a>
       </nav>
     </div>
   </header>
@@ -49,10 +57,11 @@
           Pilih jenis properti dan tahun, lalu arahkan kursor ke peta untuk melihat detailnya.
         </p>
         <div class="byline">
-          <span class="avatar" aria-hidden="true">Z</span>
+          <span class="avatar" data-avatar aria-hidden="true">Z</span>
           <div>
-            <strong>Zahra</strong>
-            <span class="muted">Luaran Magang &middot; PT Jaya Real Property &middot; <time datetime="2026-12-03">3 Desember 2026</time></span>
+            <strong data-id="nama">Zahra</strong>
+            <span class="muted"><span data-id="nim_prodi"></span> &middot; <span data-id="universitas"></span></span>
+            <span class="muted">Luaran Magang &middot; <span data-id="tempat_magang"></span> &middot; <time datetime="2026-12-03">3 Desember 2026</time></span>
           </div>
         </div>
         <div class="notice" role="note">
@@ -317,11 +326,58 @@
         </div>
       </div>
     </section>
+    <!-- ============ TENTANG PEMBUAT ============ -->
+    <section class="section section--alt" id="tentang">
+      <div class="container">
+        <div class="section__head">
+          <h2>Tentang Pembuat</h2>
+          <p class="muted">Web ini disusun sebagai luaran kegiatan magang.</p>
+        </div>
+        <div class="about">
+          <div class="about__profile card">
+            <div class="about__photo">
+              <img data-foto alt="Foto pembuat" width="96" height="96" />
+              <span class="avatar avatar--lg" data-avatar aria-hidden="true">Z</span>
+            </div>
+            <div>
+              <p class="kicker" style="margin-bottom:.35rem">Dibuat oleh</p>
+              <h3 class="about__name" data-id="nama">Zahra</h3>
+              <p class="muted about__sub"><span data-id="prodi"></span><br /><span data-id="fakultas"></span></p>
+              <p class="about__email" data-id="email_link"></p>
+            </div>
+          </div>
+          <dl class="about__list card">
+            <dt>NIM</dt><dd data-id="nim"></dd>
+            <dt>Program studi</dt><dd data-id="prodi"></dd>
+            <dt>Fakultas</dt><dd data-id="fakultas"></dd>
+            <dt>Universitas</dt><dd data-id="universitas"></dd>
+            <dt>Tempat magang</dt><dd data-id="tempat_magang"></dd>
+            <dt>Divisi</dt><dd data-id="divisi_magang"></dd>
+            <dt>Periode magang</dt><dd data-id="periode_magang"></dd>
+            <dt>Dosen pembimbing</dt><dd data-id="pembimbing_akademik"></dd>
+            <dt>Pembimbing lapangan</dt><dd data-id="pembimbing_lapangan"></dd>
+          </dl>
+          <div class="about__campus card">
+            <img class="about__logo" data-logo-kampus alt="Logo Universitas Pendidikan Indonesia" width="120" height="120" />
+            <span class="campus__fallback campus__fallback--lg" aria-hidden="true">UPI</span>
+            <p data-id="universitas" class="about__univ"></p>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="footer">
     <div class="container footer__inner">
-      <p>&copy; 2026 Prototipe luaran magang. Peta dasar &copy; kontributor OpenStreetMap, CARTO, Esri.</p>
+      <div class="footer__id">
+        <img class="footer__logo" data-logo-kampus alt="Logo Universitas Pendidikan Indonesia" width="40" height="40" />
+        <span class="campus__fallback" aria-hidden="true">UPI</span>
+        <div>
+          <p><strong data-id="nama">Zahra</strong> &middot; NIM <span data-id="nim"></span></p>
+          <p><span data-id="prodi"></span> &middot; <span data-id="universitas"></span></p>
+          <p class="small">&copy; 2026 Luaran magang di <span data-id="tempat_magang"></span>. Peta dasar &copy; kontributor OpenStreetMap, CARTO, Esri.</p>
+        </div>
+      </div>
       <a href="#top" class="muted">Kembali ke atas &uarr;</a>
     </div>
   </footer>
@@ -330,6 +386,7 @@
   <script src="vendor/chartjs/chart.umd.js"></script>
   <script src="vendor/model-viewer/model-viewer-umd.min.js"></script>
   <script src="js/config.js"></script>
+  <script src="js/identity.js"></script>
   <script src="js/api.js"></script>
   <script src="js/app.js"></script>
 </body>

@@ -20,6 +20,12 @@ sebagai luaran magang di PT Jaya Real Property.
 - Metodologi + batasan data
 - Responsif (desktop / tablet / HP), navigasi keyboard
 
+## Identitas pembuat & logo UPI
+- Isi data diri di `frontend/js/config.js` bagian `IDENTITAS` (nama, NIM, prodi, fakultas,
+  periode magang, pembimbing). Kolom yang masih `null` tampil sebagai **[belum diisi]**.
+- Taruh logo resmi UPI di `frontend/assets/logo/logo-upi.png` (dan foto opsional `foto-pembuat.jpg`).
+  Identitas dan logo tampil di navbar, byline, bagian "Tentang Pembuat", dan footer.
+
 ## Menjalankan
 ```bash
 cd frontend && python3 -m http.server 8000

@@ -546,7 +546,7 @@
         if (e.isIntersecting) links.forEach((l) => l.classList.toggle('is-active', l.getAttribute('href') === '#' + e.target.id));
       });
     }, { rootMargin: '-45% 0px -50% 0px' });
-    ['peta', 'model3d', 'insight', 'tren', 'data', 'metodologi'].forEach((id) => io.observe(document.getElementById(id)));
+    ['peta', 'model3d', 'insight', 'tren', 'data', 'metodologi', 'tentang'].forEach((id) => io.observe(document.getElementById(id)));
 
     // Jenis properti (segmented)
     const segBtns = document.querySelectorAll('#ctl-tipe button');

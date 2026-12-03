@@ -271,6 +271,46 @@ model-viewer { width: 100%; height: 100%; min-height: 540px; --poster-color: tra
   .tool--range input { width: 60px; }
 }
 
+/* ---------- IDENTITAS / LOGO KAMPUS ---------- */
+.brand-group { display: flex; align-items: center; gap: .75rem; }
+.brand-divider { width: 1px; height: 28px; background: var(--line); }
+.campus { display: flex; align-items: center; text-decoration: none; }
+/* logo: sembunyi sampai berhasil dimuat; teks pengganti tampil kalau file tidak ada */
+img[data-logo-kampus], img[data-foto] { display: none; }
+img[data-logo-kampus].is-loaded, img[data-foto].is-loaded { display: block; }
+.campus__fallback {
+  display: none; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+  border: 2px dashed #c9a227; color: #8a6d00; font-size: .62rem; font-weight: 800; letter-spacing: .04em;
+}
+img[data-logo-kampus].is-missing + .campus__fallback { display: grid; }
+.campus__fallback--lg { width: 110px; height: 110px; font-size: 1.1rem; }
+.campus__logo { height: 36px; width: auto; }
+.todo { background: #fff1c2; color: #7a5300; border-radius: 4px; padding: 0 .3rem; font-weight: 600; font-size: .9em; }
+.byline > div { display: flex; flex-direction: column; }
+
+.about { display: grid; grid-template-columns: 1.2fr 1.4fr .8fr; gap: 1rem; align-items: stretch; }
+.about__profile { display: flex; gap: 1.1rem; align-items: center; }
+.about__photo img { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; }
+.about__photo img.is-loaded + .avatar { display: none; }
+.avatar--lg { width: 96px; height: 96px; font-size: 2.2rem; }
+.about__name { font-size: 1.3rem; margin: 0 0 .25rem; }
+.about__sub { margin: 0; font-size: .92rem; }
+.about__email { margin: .4rem 0 0; font-size: .9rem; }
+.about__list { display: grid; grid-template-columns: auto 1fr; gap: .45rem 1rem; margin: 0; font-size: .92rem; }
+.about__list dt { color: var(--ink-2); }
+.about__list dd { margin: 0; font-weight: 600; text-align: right; }
+.about__campus { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: .6rem; }
+.about__logo { height: 110px; width: auto; }
+.about__univ { margin: 0; font-weight: 700; font-size: .92rem; }
+
+.footer__id { display: flex; gap: .85rem; align-items: center; }
+.footer__id p { margin: 0; }
+.footer__logo { height: 40px; width: auto; }
+.footer__id .campus__fallback { width: 40px; height: 40px; }
+@media (max-width: 960px) { .about { grid-template-columns: 1fr 1fr; } .about__campus { grid-column: 1 / -1; flex-direction: row; } .campus__fallback--lg, .about__logo { height: 64px; width: auto; } .campus__fallback--lg { width: 64px; font-size: .8rem; } }
+@media (max-width: 720px) { .about { grid-template-columns: 1fr; } .about__list dd { text-align: left; } }
+@media (max-width: 400px) { .brand__text { display: none; } }
+
 /* ---------- RESPONSIVE ---------- */
 @media (max-width: 960px) {
   .kpis { grid-template-columns: repeat(2, 1fr); }

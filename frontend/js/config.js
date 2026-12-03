@@ -6,6 +6,25 @@
  *   "api"    -> ambil dari back end di API_BASE_URL (dipakai setelah back end jadi)
  */
 window.APP_CONFIG = {
+  /* ---------- IDENTITAS PEMBUAT (ubah di sini saja) ----------
+     Nilai null akan tampil sebagai "[belum diisi]" agar mudah ketahuan. */
+  IDENTITAS: {
+    nama: null,                 // nama lengkap, contoh: 'Zahra ...'
+    panggilan: 'Zahra',         // dipakai di inisial avatar
+    nim: null,
+    prodi: null,
+    fakultas: null,
+    universitas: 'Universitas Pendidikan Indonesia',
+    email: null,                // opsional
+    tempat_magang: 'PT Jaya Real Property',
+    divisi_magang: null,        // opsional
+    periode_magang: null,       // contoh: 'Agustus–Desember 2026'
+    pembimbing_akademik: null,  // dosen pembimbing
+    pembimbing_lapangan: null,  // pembimbing di perusahaan
+    logo_kampus: 'assets/logo/logo-upi.png',
+    foto: 'assets/logo/foto-pembuat.jpg',
+  },
+
   DATA_MODE: 'static',
   API_BASE_URL: '/api',
 
