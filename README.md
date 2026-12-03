@@ -14,6 +14,9 @@ sebagai luaran magang di PT Jaya Real Property.
 - Grafik batang per zona dan grafik tren 2021–2025 (Chart.js)
 - Insight otomatis
 - Tabel listing: cari, filter, urutkan, paginasi, klik baris = zoom ke peta, unduh CSV
+- Model 3D rumah (hasil Agisoft Metashape, format GLB) dengan putar otomatis, label bernomor,
+  kecerahan, layar penuh, AR di HP, dan dimensi model
+- Lapisan ortomosaik dan DEM dari Metashape di peta, serta penanda lokasi model 3D yang terhubung ke viewer
 - Metodologi + batasan data
 - Responsif (desktop / tablet / HP), navigasi keyboard
 
@@ -33,9 +36,12 @@ frontend/
   js/api.js        # lapisan data: static sekarang, API nanti
   js/app.js        # logika peta, grafik, tabel
   data/            # data contoh hasil generator
-  vendor/          # Leaflet 1.9.4, Chart.js 4.4.4 (lokal, tanpa CDN)
+  models/          # model 3D .glb (placeholder)
+  rasters/         # ortomosaik & DEM (placeholder)
+  vendor/          # Leaflet 1.9.4, Chart.js 4.4.4, model-viewer 4.4.0 (lokal, tanpa CDN)
 scripts/generate-dummy-data.js
-docs/API_CONTRACT.md   # bentuk data yang harus disediakan back end
+docs/API_CONTRACT.md      # bentuk data yang harus disediakan back end
+docs/METASHAPE_EXPORT.md  # cara ekspor model 3D, ortomosaik, DEM dari Metashape
 ```
 
 Regenerasi data contoh: `node scripts/generate-dummy-data.js`

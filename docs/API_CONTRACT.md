@@ -38,3 +38,10 @@ GeoJSON `FeatureCollection` grid heksagon.
 ```
 
 Satuan harga: Rupiah. Koordinat: WGS84 (EPSG:4326).
+
+## `GET /api/models`
+Sama dengan `frontend/data/models.json`: `{ meta, data: [{ id, nama, file, poster, lat, lng, tipe, deskripsi, akuisisi: { tanggal, wahana, jumlah_foto, gsd_cm, jumlah_face, software }, hotspots: [{ posisi, normal, label }] }] }`.
+`file` berupa URL `.glb`.
+
+## `GET /api/rasters`
+Sama dengan `frontend/data/rasters.json`: `{ meta, data: [{ id, nama, jenis: "ortho"|"dem", format: "image"|"tiles", url, bounds, tms?, max_zoom?, legenda?, tanggal }] }`.

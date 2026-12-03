@@ -1,0 +1,60 @@
+# Panduan Memasukkan Hasil Agisoft Metashape ke Web
+
+Web ini memakai tiga luaran Metashape:
+
+| Luaran | Dipakai di | Format untuk web | Konfigurasi |
+|---|---|---|---|
+| Model 3D rumah | Bagian "Model 3D" (model-viewer) | `.glb` | `frontend/data/models.json` |
+| Ortomosaik | Lapisan peta "Ortomosaik" | PNG/JPEG + batas koordinat, atau tile `{z}/{x}/{y}` | `frontend/data/rasters.json` |
+| DEM / DSM | Lapisan peta "DEM / elevasi" | PNG berwarna + batas koordinat | `frontend/data/rasters.json` |
+
+Nama menu di bawah mengikuti Metashape versi 2.x. Di versi 1.x, langkah "Build Point Cloud" bernama "Build Dense Cloud". Kalau menu di versi yang dipakai berbeda, cek manual resmi di https://www.agisoft.com/downloads/user-manuals/
+
+## 1. Alur pengolahan (ringkas)
+1. Add Photos, lalu **Align Photos**
+2. (Disarankan) pasang marker/GCP agar model berskala meter dan bergeoreferensi
+3. **Build Point Cloud**, lalu **Build Mesh**, lalu **Build Texture**
+4. **Build DEM**, lalu **Build Orthomosaic**
+
+## 2. Model 3D (`.glb`)
+1. Potong area agar hanya rumah dan halamannya (atur *Region* / hapus bagian mesh yang tidak perlu).
+2. Kurangi jumlah face supaya ringan di browser: **Tools > Mesh > Decimate Mesh**.
+   Patokan untuk web: sekitar 100 ribu sampai 300 ribu face, tekstur 4096 px.
+3. **File > Export > Export Model**, pilih format **glTF Binary (*.glb)**.
+   Kalau versi Metashape tidak menyediakan glTF: ekspor **OBJ** (beserta tekstur), buka di Blender
+   (gratis), lalu **File > Export > glTF 2.0 (.glb)**.
+4. Usahakan ukuran file di bawah ~20 MB. Kalau masih besar, kompres dengan
+   `npx @gltf-transform/cli optimize input.glb output.glb --texture-compress webp`.
+5. Simpan di `frontend/models/`, lalu ubah `file`, `lat`, `lng`, dan `akuisisi` di `models.json`.
+6. Posisi label (hotspot) dalam koordinat model (meter). Cara termudah mendapatkannya adalah dengan
+   editor resmi model-viewer (https://modelviewer.dev/editor/): buka file `.glb`, klik titik di model, lalu salin
+   nilai `data-position` dan `data-normal` ke `hotspots`.
+
+## 3. Ortomosaik
+**Cara A: gambar tunggal (area kecil, file < ~10 MB)**
+1. **File > Export > Export Orthomosaic > JPEG/PNG**, sistem koordinat **WGS 84 (EPSG:4326)**,
+   centang opsi *world file*.
+2. Ambil batas koordinat (pojok kiri bawah dan kanan atas), misalnya dengan
+   `gdalinfo ortho.tif` dari GDAL/QGIS.
+3. Isi `rasters.json`: `"format": "image"`, `"url": "rasters/ortho.png"`,
+   `"bounds": [[lat_selatan, lng_barat], [lat_utara, lng_timur]]`.
+
+**Cara B: tile (area besar, lebih ringan)**
+1. Ekspor GeoTIFF, lalu buat tile:
+   `gdal2tiles.py --xyz -z 16-21 ortho.tif frontend/rasters/ortho_tiles`
+   (atau ekspor tile langsung dari Metashape bila tersedia di versi yang dipakai).
+2. Isi `rasters.json`: `"format": "tiles"`, `"url": "rasters/ortho_tiles/{z}/{x}/{y}.png"`,
+   `"tms": false` (untuk `--xyz`), `"max_zoom": 21`, dan `bounds`.
+
+## 4. DEM / DSM
+DEM mentah berisi angka elevasi, jadi harus diberi warna dulu agar bisa ditampilkan:
+1. **File > Export > Export DEM** sebagai GeoTIFF (EPSG:4326).
+2. Lihat nilai minimum dan maksimum: `gdalinfo -stats dem.tif`.
+3. Beri warna: `gdaldem color-relief -alpha dem.tif ramp.txt dem_warna.png`
+   (`ramp.txt` berisi pasangan `nilai R G B`, contohnya ada di dokumentasi gdaldem).
+4. Isi `rasters.json` (format `image`), dan perbarui `legenda.min`, `legenda.max`, `legenda.satuan` (misalnya `"m"`)
+   sesuai hasil langkah 2.
+
+## Catatan
+- Semua file contoh (`models/rumah-contoh.glb`, `rasters/*-contoh.png`) adalah placeholder dan boleh dihapus.
+- Pada tahap back end, file-file ini akan diunggah lewat halaman admin dan disajikan dari `/api/models` dan `/api/rasters`.

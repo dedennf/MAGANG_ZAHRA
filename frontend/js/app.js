@@ -14,6 +14,9 @@
     years: [],
     breaks: [],
     selectedCell: null,
+    models: [],       // model 3D (Metashape)
+    rasters: [],      // ortomosaik & DEM (Metashape)
+    activeModel: null,
   };
 
   // ---------- Util format ----------
@@ -67,11 +70,53 @@
   let listingLayer = L.layerGroup();
   let gridOpacity = 0.75;
 
+  // Pane khusus foto udara: di atas grid (400), di bawah marker (600)
+  map.createPane('rasterPane').style.zIndex = 450;
+  const rasterLayers = {};          // { ortho: L.Layer, dem: L.Layer }
+  const modelLayer = L.layerGroup().addTo(map);
+
+  function buildRasterLayers() {
+    state.rasters.forEach((r) => {
+      const opt = { pane: 'rasterPane', opacity: 1, attribution: 'Foto udara: Agisoft Metashape' };
+      let layer;
+      if (r.format === 'tiles') {
+        // Ekspor tile dari Metashape / gdal2tiles: url pola {z}/{x}/{y}.png
+        layer = L.tileLayer(r.url, { ...opt, tms: !!r.tms, maxZoom: 22, maxNativeZoom: r.max_zoom || 21, bounds: r.bounds });
+      } else {
+        layer = L.imageOverlay(r.url, r.bounds, opt);
+      }
+      layer.meta = r;
+      rasterLayers[r.jenis] = layer;
+    });
+  }
+
+  function rasterBounds() {
+    const b = state.rasters.map((r) => r.bounds).filter(Boolean);
+    return b.length ? L.latLngBounds(b.flat()) : null;
+  }
+
+  const modelIcon = L.divIcon({
+    className: 'model-pin', iconSize: [30, 30], iconAnchor: [15, 15],
+    html: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2 3 7v10l9 5 9-5V7l-9-5Zm0 2.3 6.9 3.8L12 12 5.1 8.1 12 4.3Z"/></svg>',
+  });
+
+  function buildModelLayer() {
+    modelLayer.clearLayers();
+    state.models.forEach((m) => {
+      L.marker([m.lat, m.lng], { icon: modelIcon, title: m.nama, keyboard: true })
+        .bindPopup(`<h4>${esc(m.nama)}</h4><span class="badge">Model 3D</span>
+          <p style="margin:.4rem 0">${esc(m.deskripsi || '')}</p>
+          <button class="btn btn--sm" data-open-model="${esc(m.id)}">Buka model 3D</button>`, { maxWidth: 260 })
+        .addTo(modelLayer);
+    });
+  }
+
   function styleCell(f) {
     const sel = state.selectedCell === f.properties.id;
     return {
       fillColor: colorFor(priceOf(f)),
-      fillOpacity: gridOpacity,
+      // Saat zoom dekat (area foto udara), grid dibuat tipis supaya ortomosaik terlihat
+      fillOpacity: map.getZoom() >= 17 ? Math.min(gridOpacity, 0.2) : gridOpacity,
       color: sel ? '#14202e' : '#ffffff',
       weight: sel ? 2.5 : 0.8,
     };
@@ -98,6 +143,7 @@
       },
     }).addTo(map);
     map.fitBounds(gridLayer.getBounds(), { padding: [10, 10] });
+    map.on('zoomend', () => gridLayer.setStyle(styleCell));
   }
 
   function cellPopup(f) {
@@ -171,6 +217,13 @@
       html += `<h4 style="margin-top:.5rem">Titik listing</h4><ul>` +
         Object.entries(cfg.TYPE_LABELS).map(([k, v]) =>
           `<li><i class="dot" style="background:${cfg.TYPE_COLORS[k]}"></i>${v}</li>`).join('') + '</ul>';
+    }
+    const dem = rasterLayers.dem;
+    if (dem && map.hasLayer(dem) && dem.meta.legenda) {
+      const lg = dem.meta.legenda;
+      html += `<h4 style="margin-top:.5rem">Elevasi (${esc(lg.satuan)})</h4>
+        <div class="ramp" style="background:linear-gradient(90deg,${lg.warna.join(',')})"></div>
+        <div class="ramp-labels"><span>${lg.min}</span><span>${lg.max}</span></div>`;
     }
     $('#legend').innerHTML = html;
   }
@@ -354,6 +407,112 @@
   }
 
   // ======================================================
+  // MODEL 3D (model-viewer)
+  // ======================================================
+  const mv = $('#mv');
+
+  const NA = '<dd class="na">belum diisi</dd>';
+  const dd = (v, suffix = '') => (v === null || v === undefined || v === '') ? NA : `<dd>${esc(v)}${suffix}</dd>`;
+
+  function loadModel(id) {
+    const m = state.models.find((x) => x.id === id) || state.models[0];
+    if (!m) return;
+    state.activeModel = m;
+    $('#mv-select').value = m.id;
+    $('#mv-title').textContent = m.nama;
+    $('#mv-desc').textContent = m.deskripsi || '';
+
+    // hapus hotspot lama, pasang yang baru
+    mv.querySelectorAll('.hotspot').forEach((h) => h.remove());
+    (m.hotspots || []).forEach((h, i) => {
+      const b = document.createElement('button');
+      b.className = 'hotspot'; b.slot = `hotspot-${i}`;
+      b.dataset.position = h.posisi; b.dataset.normal = h.normal || '0m 1m 0m';
+      b.dataset.visibilityAttribute = 'visible';
+      b.innerHTML = `${i + 1}<span class="hotspot__label">${esc(h.label)}</span>`;
+      b.setAttribute('aria-label', h.label);
+      mv.appendChild(b);
+    });
+
+    if (m.poster) mv.poster = m.poster; else mv.removeAttribute('poster');
+    mv.src = m.file;
+    renderSpecs(m, null);
+  }
+
+  function renderSpecs(m, dim) {
+    const a = m.akuisisi || {};
+    $('#mv-specs').innerHTML = `
+      <dt>ID</dt><dd>${esc(m.id)}</dd>
+      <dt>Jenis</dt><dd>${esc(cfg.TYPE_LABELS[m.tipe] || m.tipe || '-')}</dd>
+      <dt>Dimensi model</dt>${dim ? `<dd>${dim.x.toFixed(1)} × ${dim.z.toFixed(1)} × ${dim.y.toFixed(1)} m</dd>` : NA}
+      <dt>Software</dt>${dd(a.software)}
+      <dt>Tanggal akuisisi</dt>${dd(a.tanggal)}
+      <dt>Wahana / drone</dt>${dd(a.wahana)}
+      <dt>Jumlah foto</dt>${dd(a.jumlah_foto)}
+      <dt>GSD</dt>${dd(a.gsd_cm, ' cm/px')}
+      <dt>Jumlah face</dt>${dd(a.jumlah_face != null ? Number(a.jumlah_face).toLocaleString('id-ID') : null)}
+      <dt>Koordinat</dt><dd>${m.lat.toFixed(5)}, ${m.lng.toFixed(5)}</dd>`;
+  }
+
+  function bindModelViewer() {
+    const sel = $('#mv-select');
+    sel.innerHTML = state.models.map((m) => `<option value="${esc(m.id)}">${esc(m.nama)}</option>`).join('');
+    sel.addEventListener('change', () => loadModel(sel.value));
+
+    mv.addEventListener('progress', (e) => {
+      const bar = mv.querySelector('.m3d__progress span');
+      bar.style.width = (e.detail.totalProgress * 100) + '%';
+      bar.style.opacity = e.detail.totalProgress >= 1 ? 0 : 1;
+    });
+    mv.addEventListener('load', () => {
+      // Dimensi bounding box (meter, bila model Metashape sudah diskalakan dengan GCP/marker)
+      try { renderSpecs(state.activeModel, mv.getDimensions()); } catch (_) { /* abaikan */ }
+    });
+    mv.addEventListener('error', () => {
+      $('#mv-desc').textContent = 'Model gagal dimuat. Periksa path file .glb di data/models.json.';
+    });
+
+    const rot = $('#mv-rotate');
+    rot.addEventListener('click', () => {
+      const on = rot.getAttribute('aria-pressed') !== 'true';
+      rot.setAttribute('aria-pressed', String(on));
+      mv.autoRotate = on;
+    });
+    const hs = $('#mv-hotspot');
+    hs.addEventListener('click', () => {
+      const on = hs.getAttribute('aria-pressed') !== 'true';
+      hs.setAttribute('aria-pressed', String(on));
+      mv.classList.toggle('hide-hotspots', !on);
+    });
+    $('#mv-reset').addEventListener('click', () => {
+      mv.cameraOrbit = '35deg 70deg auto'; mv.cameraTarget = 'auto auto auto'; mv.fieldOfView = 'auto';
+      mv.jumpCameraToGoal();
+    });
+    $('#mv-exposure').addEventListener('input', (e) => { mv.exposure = +e.target.value; });
+    $('#mv-full').addEventListener('click', () => {
+      const stage = $('.m3d__stage');
+      document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen?.();
+    });
+    $('#mv-locate').addEventListener('click', () => {
+      const m = state.activeModel; if (!m) return;
+      if (rasterLayers.ortho && !map.hasLayer(rasterLayers.ortho)) { rasterLayers.ortho.addTo(map); $('#ctl-ortho').checked = true; }
+      document.getElementById('peta').scrollIntoView({ behavior: 'smooth' });
+      map.setView([m.lat, m.lng], 19);
+    });
+
+    // tombol "Buka model 3D" di popup peta
+    map.on('popupopen', (e) => {
+      const btn = e.popup.getElement().querySelector('[data-open-model]');
+      if (btn) btn.addEventListener('click', () => {
+        loadModel(btn.dataset.openModel);
+        document.getElementById('model3d').scrollIntoView({ behavior: 'smooth' });
+      });
+    });
+
+    loadModel(state.models[0]?.id);
+  }
+
+  // ======================================================
   // UPDATE GLOBAL
   // ======================================================
   function refresh() {
@@ -387,7 +546,7 @@
         if (e.isIntersecting) links.forEach((l) => l.classList.toggle('is-active', l.getAttribute('href') === '#' + e.target.id));
       });
     }, { rootMargin: '-45% 0px -50% 0px' });
-    ['peta', 'insight', 'tren', 'data', 'metodologi'].forEach((id) => io.observe(document.getElementById(id)));
+    ['peta', 'model3d', 'insight', 'tren', 'data', 'metodologi'].forEach((id) => io.observe(document.getElementById(id)));
 
     // Jenis properti (segmented)
     const segBtns = document.querySelectorAll('#ctl-tipe button');
@@ -429,6 +588,25 @@
       e.target.checked ? listingLayer.addTo(map) : map.removeLayer(listingLayer);
       renderLegend();
     });
+    $('#ctl-model').addEventListener('change', (e) => {
+      e.target.checked ? modelLayer.addTo(map) : map.removeLayer(modelLayer);
+    });
+    ['ortho', 'dem'].forEach((k) => {
+      const cb = $(`#ctl-${k}`);
+      if (!rasterLayers[k]) { cb.disabled = true; cb.parentElement.title = 'Belum ada data'; return; }
+      cb.addEventListener('change', () => {
+        if (cb.checked) {
+          rasterLayers[k].addTo(map);
+          if (!map.getBounds().intersects(rasterLayers[k].getBounds ? rasterLayers[k].getBounds() : rasterBounds())) {
+            map.fitBounds(rasterBounds(), { maxZoom: 19 });
+          }
+        } else map.removeLayer(rasterLayers[k]);
+        renderLegend();
+      });
+    });
+    $('#btn-zoom-aoi').addEventListener('click', () => {
+      const b = rasterBounds(); if (b) map.fitBounds(b, { maxZoom: 19 });
+    });
     $('#ctl-basemap').addEventListener('change', (e) => setBasemap(e.target.value));
     $('#ctl-opacity').addEventListener('input', (e) => {
       gridOpacity = +e.target.value; gridLayer.setStyle(styleCell);
@@ -463,6 +641,13 @@
   async function init() {
     try {
       const [grid, listings] = await Promise.all([DataAPI.getGrid(), DataAPI.getListings()]);
+      // Data Metashape bersifat opsional: kalau gagal dimuat, peta harga tetap jalan
+      const [models, rasters] = await Promise.all([
+        DataAPI.getModels().catch(() => ({ data: [] })),
+        DataAPI.getRasters().catch(() => ({ data: [] })),
+      ]);
+      state.models = models.data;
+      state.rasters = rasters.data;
       state.grid = grid;
       state.listings = listings.data;
       state.years = grid.meta.tahun;
@@ -476,7 +661,11 @@
 
       buildGridLayer();
       buildListingLayer();
+      buildRasterLayers();
+      buildModelLayer();
       bindEvents();
+      if (state.models.length) bindModelViewer();
+      else document.getElementById('model3d').hidden = true;
       refresh();
       renderTable();
     } catch (err) {

@@ -23,5 +23,13 @@ window.DataAPI = (function () {
     getListings() {
       return getJSON(isApi() ? `${cfg.API_BASE_URL}/listings` : 'data/listings.json');
     },
+    /** { meta, data: Model3D[] } – model hasil Agisoft Metashape */
+    getModels() {
+      return getJSON(isApi() ? `${cfg.API_BASE_URL}/models` : 'data/models.json');
+    },
+    /** { meta, data: Raster[] } – ortomosaik & DEM hasil Agisoft Metashape */
+    getRasters() {
+      return getJSON(isApi() ? `${cfg.API_BASE_URL}/rasters` : 'data/rasters.json');
+    },
   };
 })();
