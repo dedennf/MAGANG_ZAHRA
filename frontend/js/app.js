@@ -1,0 +1,489 @@
+/* =========================================================
+   GeoProperti – logika halaman
+   ========================================================= */
+(function () {
+  'use strict';
+  const cfg = window.APP_CONFIG;
+
+  // ---------- State ----------
+  const state = {
+    tipe: 'rumah',
+    tahun: 2025,
+    grid: null,       // GeoJSON
+    listings: [],     // array listing
+    years: [],
+    breaks: [],
+    selectedCell: null,
+  };
+
+  // ---------- Util format ----------
+  const fmtRp = (v) => 'Rp ' + Math.round(v).toLocaleString('id-ID');
+  const fmtJt = (v) => 'Rp ' + (v / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt';
+  const fmtM = (v) => v >= 1e9
+    ? 'Rp ' + (v / 1e9).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' M'
+    : fmtJt(v);
+  const fmtPct = (v) => (v >= 0 ? '+' : '') + (v * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + '%';
+  const mean = (a) => a.reduce((s, x) => s + x, 0) / (a.length || 1);
+  const median = (a) => {
+    const s = [...a].sort((x, y) => x - y); const m = Math.floor(s.length / 2);
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  };
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const $ = (sel) => document.querySelector(sel);
+
+  const priceOf = (f, tipe = state.tipe, tahun = state.tahun) => f.properties.harga_m2[tipe][tahun];
+
+  // ---------- Klasifikasi kuantil ----------
+  function quantileBreaks(values, k) {
+    const s = [...values].sort((a, b) => a - b);
+    const br = [];
+    for (let i = 1; i < k; i++) br.push(s[Math.floor((i / k) * s.length)]);
+    return br; // k-1 batas
+  }
+  function colorFor(v) {
+    let i = 0;
+    while (i < state.breaks.length && v >= state.breaks[i]) i++;
+    return cfg.COLORS[i];
+  }
+
+  // ======================================================
+  // PETA
+  // ======================================================
+  const map = L.map('map', { zoomControl: true, scrollWheelZoom: false })
+    .setView(cfg.MAP_CENTER, cfg.MAP_ZOOM);
+  // Scroll-zoom hanya aktif setelah peta diklik, supaya halaman tidak "terjebak" saat di-scroll
+  map.on('click', () => map.scrollWheelZoom.enable());
+  map.on('mouseout', () => map.scrollWheelZoom.disable());
+
+  let baseLayer = null;
+  function setBasemap(key) {
+    if (baseLayer) map.removeLayer(baseLayer);
+    const b = cfg.BASEMAPS[key];
+    baseLayer = L.tileLayer(b.url, { attribution: b.attribution, maxZoom: 19, subdomains: 'abcd' }).addTo(map);
+  }
+  setBasemap('light');
+
+  let gridLayer = null;
+  let listingLayer = L.layerGroup();
+  let gridOpacity = 0.75;
+
+  function styleCell(f) {
+    const sel = state.selectedCell === f.properties.id;
+    return {
+      fillColor: colorFor(priceOf(f)),
+      fillOpacity: gridOpacity,
+      color: sel ? '#14202e' : '#ffffff',
+      weight: sel ? 2.5 : 0.8,
+    };
+  }
+
+  function buildGridLayer() {
+    gridLayer = L.geoJSON(state.grid, {
+      style: styleCell,
+      onEachFeature: (f, layer) => {
+        layer.on({
+          mouseover: (e) => {
+            e.target.setStyle({ weight: 2.5, color: '#14202e' });
+            e.target.bringToFront();
+            renderInfo(f);
+          },
+          mouseout: (e) => gridLayer.resetStyle(e.target),
+          click: (e) => {
+            state.selectedCell = f.properties.id;
+            gridLayer.setStyle(styleCell);
+            renderInfo(f);
+            L.popup({ maxWidth: 260 }).setLatLng(e.latlng).setContent(cellPopup(f)).openOn(map);
+          },
+        });
+      },
+    }).addTo(map);
+    map.fitBounds(gridLayer.getBounds(), { padding: [10, 10] });
+  }
+
+  function cellPopup(f) {
+    const p = f.properties;
+    const prev = state.years.indexOf(state.tahun) > 0 ? priceOf(f, state.tipe, state.tahun - 1) : null;
+    const now = priceOf(f);
+    return `
+      <h4>Sel ${esc(p.id)}</h4>
+      <span class="badge badge--${state.tipe}">${cfg.TYPE_LABELS[state.tipe]}</span>
+      <table>
+        <tr><td>Zona</td><td>${esc(p.zona)}</td></tr>
+        <tr><td>Harga / m² (${state.tahun})</td><td>${fmtJt(now)}</td></tr>
+        ${prev ? `<tr><td>Perubahan</td><td>${fmtPct(now / prev - 1)}</td></tr>` : ''}
+        <tr><td>Jumlah listing</td><td>${p.jumlah_listing}</td></tr>
+      </table>`;
+  }
+
+  function buildListingLayer() {
+    listingLayer.clearLayers();
+    state.listings.forEach((d) => {
+      const m = L.circleMarker([d.lat, d.lng], {
+        radius: 6, weight: 2, color: '#fff', fillColor: cfg.TYPE_COLORS[d.tipe], fillOpacity: 0.95,
+      }).bindPopup(listingPopup(d), { maxWidth: 260 });
+      m.listingId = d.id;
+      listingLayer.addLayer(m);
+    });
+  }
+
+  function listingPopup(d) {
+    return `
+      <h4>${esc(d.nama)}</h4>
+      <span class="badge badge--${d.tipe}">${cfg.TYPE_LABELS[d.tipe]}</span>
+      <table>
+        <tr><td>ID</td><td>${esc(d.id)}</td></tr>
+        <tr><td>Zona</td><td>${esc(d.zona)}</td></tr>
+        <tr><td>Tahun data</td><td>${d.tahun}</td></tr>
+        <tr><td>Luas tanah</td><td>${d.luas_tanah} m²</td></tr>
+        ${d.luas_bangunan ? `<tr><td>Luas bangunan</td><td>${d.luas_bangunan} m²</td></tr>` : ''}
+        <tr><td>Harga / m²</td><td>${fmtJt(d.harga_m2)}</td></tr>
+        <tr><td>Harga total</td><td>${fmtM(d.harga_total)}</td></tr>
+      </table>`;
+  }
+
+  function focusListing(id) {
+    if (!map.hasLayer(listingLayer)) {
+      listingLayer.addTo(map);
+      $('#ctl-listing').checked = true;
+      renderLegend();
+    }
+    listingLayer.eachLayer((m) => {
+      if (m.listingId === id) {
+        document.getElementById('peta').scrollIntoView({ behavior: 'smooth' });
+        map.setView(m.getLatLng(), 16);
+        setTimeout(() => m.openPopup(), 350);
+      }
+    });
+  }
+
+  // ---------- Legenda ----------
+  function renderLegend() {
+    const c = cfg.COLORS, b = state.breaks;
+    const rows = c.map((col, i) => {
+      let label;
+      if (i === 0) label = `&lt; ${fmtJt(b[0])}`;
+      else if (i === c.length - 1) label = `&ge; ${fmtJt(b[i - 1])}`;
+      else label = `${fmtJt(b[i - 1])} &ndash; ${fmtJt(b[i])}`;
+      return `<li><i style="background:${col}"></i>${label}</li>`;
+    }).join('');
+    let html = `<h4>Harga / m² &middot; ${cfg.TYPE_LABELS[state.tipe]} ${state.tahun}</h4><ul>${rows}</ul>`;
+    if (map.hasLayer(listingLayer)) {
+      html += `<h4 style="margin-top:.5rem">Titik listing</h4><ul>` +
+        Object.entries(cfg.TYPE_LABELS).map(([k, v]) =>
+          `<li><i class="dot" style="background:${cfg.TYPE_COLORS[k]}"></i>${v}</li>`).join('') + '</ul>';
+    }
+    $('#legend').innerHTML = html;
+  }
+
+  // ---------- Panel info ----------
+  function renderInfo(f) {
+    const p = f.properties;
+    const vals = state.years.map((y) => priceOf(f, state.tipe, y));
+    const max = Math.max(...vals);
+    const spark = vals.map((v, i) =>
+      `<span class="${state.years[i] === state.tahun ? 'is-on' : ''}" style="height:${(v / max) * 100}%" title="${state.years[i]}: ${fmtJt(v)}"></span>`
+    ).join('');
+    $('#info').innerHTML = `
+      <h4>Sel ${esc(p.id)} &middot; Zona ${esc(p.zona)}</h4>
+      <dl>
+        <dt>Harga / m²</dt><dd>${fmtJt(priceOf(f))}</dd>
+        <dt>Rumah</dt><dd>${fmtJt(priceOf(f, 'rumah'))}</dd>
+        <dt>Ruko</dt><dd>${fmtJt(priceOf(f, 'ruko'))}</dd>
+        <dt>Kavling</dt><dd>${fmtJt(priceOf(f, 'kavling'))}</dd>
+        <dt>Listing</dt><dd>${p.jumlah_listing}</dd>
+      </dl>
+      <div class="spark" aria-label="Tren ${state.years[0]}–${state.years.at(-1)}">${spark}</div>
+      <p class="muted small" style="margin:.25rem 0 0">Tren ${state.years[0]}&ndash;${state.years.at(-1)}</p>`;
+  }
+
+  // ======================================================
+  // KPI & INSIGHT
+  // ======================================================
+  function zoneStats(tipe = state.tipe, tahun = state.tahun) {
+    const z = {};
+    state.grid.features.forEach((f) => {
+      (z[f.properties.zona] ||= []).push(priceOf(f, tipe, tahun));
+    });
+    return Object.entries(z)
+      .map(([zona, arr]) => ({ zona, avg: mean(arr), n: arr.length }))
+      .sort((a, b) => b.avg - a.avg);
+  }
+
+  function renderKPI() {
+    const vals = state.grid.features.map((f) => priceOf(f));
+    const avg = mean(vals);
+    $('#kpi-avg').textContent = fmtJt(avg);
+    $('#kpi-avg-hint').textContent = `${cfg.TYPE_LABELS[state.tipe]}, tahun ${state.tahun}`;
+    $('#kpi-median').textContent = fmtJt(median(vals));
+
+    const idx = state.years.indexOf(state.tahun);
+    if (idx > 0) {
+      const prev = mean(state.grid.features.map((f) => priceOf(f, state.tipe, state.tahun - 1)));
+      const g = avg / prev - 1;
+      $('#kpi-yoy').innerHTML = `<span class="${g >= 0 ? 'up' : 'down'}">${fmtPct(g)}</span>`;
+      $('#kpi-yoy-hint').textContent = `dibanding ${state.tahun - 1}`;
+    } else {
+      $('#kpi-yoy').textContent = '–';
+      $('#kpi-yoy-hint').textContent = 'tahun awal data';
+    }
+    const zs = zoneStats();
+    $('#kpi-top').textContent = zs[0].zona;
+    $('#kpi-top-hint').textContent = `rata-rata ${fmtJt(zs[0].avg)} / m²`;
+  }
+
+  function renderInsights() {
+    const zs = zoneStats();
+    const top = zs[0], low = zs.at(-1);
+    const first = state.years[0], last = state.years.at(-1);
+    const growth = Object.keys(cfg.TYPE_LABELS).map((t) => {
+      const a = mean(state.grid.features.map((f) => priceOf(f, t, first)));
+      const b = mean(state.grid.features.map((f) => priceOf(f, t, last)));
+      return { t, g: b / a - 1 };
+    }).sort((a, b) => b.g - a.g);
+
+    const items = [
+      `Zona <strong>${top.zona}</strong> menjadi yang termahal untuk ${cfg.TYPE_LABELS[state.tipe].toLowerCase()} pada ${state.tahun}, rata-rata ${fmtJt(top.avg)} per m².`,
+      `Selisih zona termahal dan termurah (${low.zona}) mencapai <strong>${(top.avg / low.avg).toLocaleString('id-ID', { maximumFractionDigits: 1 })}x</strong>.`,
+      `Sepanjang ${first}&ndash;${last}, kenaikan rata-rata tertinggi ada pada <strong>${cfg.TYPE_LABELS[growth[0].t]}</strong> (${fmtPct(growth[0].g)}).`,
+      `Ada ${state.grid.features.length} sel grid dan ${state.listings.length} titik listing contoh dalam area studi.`,
+    ];
+    $('#insight-list').innerHTML = items.map((t) => `<li><span>${t}</span></li>`).join('');
+  }
+
+  // ======================================================
+  // GRAFIK
+  // ======================================================
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  Chart.defaults.color = '#4a5868';
+  let chartZona, chartTren;
+
+  function renderChartZona() {
+    const zs = zoneStats();
+    const data = {
+      labels: zs.map((z) => z.zona),
+      datasets: [{
+        label: 'Rata-rata harga / m²',
+        data: zs.map((z) => z.avg),
+        backgroundColor: zs.map((z) => colorFor(z.avg)),
+        borderColor: '#14202e22', borderWidth: 1, borderRadius: 6,
+      }],
+    };
+    if (chartZona) { chartZona.data = data; chartZona.update(); return; }
+    chartZona = new Chart($('#chart-zona'), {
+      type: 'bar', data,
+      options: {
+        indexAxis: 'y', maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => fmtJt(c.raw) + ' / m²' } } },
+        scales: { x: { ticks: { callback: (v) => (v / 1e6) + ' jt' }, grid: { color: '#eef2f6' } }, y: { grid: { display: false } } },
+      },
+    });
+  }
+
+  function renderChartTren() {
+    const datasets = Object.keys(cfg.TYPE_LABELS).map((t) => ({
+      label: cfg.TYPE_LABELS[t],
+      data: state.years.map((y) => mean(state.grid.features.map((f) => priceOf(f, t, y)))),
+      borderColor: cfg.TYPE_COLORS[t], backgroundColor: cfg.TYPE_COLORS[t],
+      tension: 0.3, pointRadius: 4, pointHoverRadius: 6, borderWidth: t === state.tipe ? 3.5 : 2,
+    }));
+    if (chartTren) { chartTren.data.datasets = datasets; chartTren.update(); return; }
+    chartTren = new Chart($('#chart-tren'), {
+      type: 'line',
+      data: { labels: state.years, datasets },
+      options: {
+        maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        plugins: { tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${fmtJt(c.raw)}` } }, legend: { position: 'bottom' } },
+        scales: { y: { ticks: { callback: (v) => (v / 1e6) + ' jt' }, grid: { color: '#eef2f6' } }, x: { grid: { display: false } } },
+      },
+    });
+  }
+
+  // ======================================================
+  // TABEL
+  // ======================================================
+  const tbl = { q: '', tipe: '', zona: '', sortKey: 'harga_m2', sortDir: -1, page: 0, size: 10, rows: [] };
+
+  function filterRows() {
+    const q = tbl.q.toLowerCase();
+    tbl.rows = state.listings.filter((d) =>
+      (!tbl.tipe || d.tipe === tbl.tipe) &&
+      (!tbl.zona || d.zona === tbl.zona) &&
+      (!q || `${d.id} ${d.nama} ${d.zona}`.toLowerCase().includes(q))
+    ).sort((a, b) => {
+      const x = a[tbl.sortKey], y = b[tbl.sortKey];
+      return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y))) * tbl.sortDir;
+    });
+  }
+
+  function renderTable() {
+    filterRows();
+    const pages = Math.max(1, Math.ceil(tbl.rows.length / tbl.size));
+    tbl.page = Math.min(tbl.page, pages - 1);
+    const slice = tbl.rows.slice(tbl.page * tbl.size, (tbl.page + 1) * tbl.size);
+    $('#tbl tbody').innerHTML = slice.map((d) => `
+      <tr data-id="${esc(d.id)}" tabindex="0">
+        <td>${esc(d.id)}</td>
+        <td>${esc(d.nama)}</td>
+        <td><span class="badge badge--${d.tipe}">${cfg.TYPE_LABELS[d.tipe]}</span></td>
+        <td>${esc(d.zona)}</td>
+        <td class="num">${d.tahun}</td>
+        <td class="num">${d.luas_tanah.toLocaleString('id-ID')}</td>
+        <td class="num">${fmtJt(d.harga_m2)}</td>
+        <td class="num">${fmtM(d.harga_total)}</td>
+      </tr>`).join('') || `<tr><td colspan="8" class="muted">Tidak ada data yang cocok.</td></tr>`;
+    const from = tbl.rows.length ? tbl.page * tbl.size + 1 : 0;
+    $('#tbl-info').textContent = `Menampilkan ${from}–${tbl.page * tbl.size + slice.length} dari ${tbl.rows.length} listing`;
+    $('#pg-prev').disabled = tbl.page === 0;
+    $('#pg-next').disabled = tbl.page >= pages - 1;
+    document.querySelectorAll('#tbl th').forEach((th) => {
+      th.setAttribute('aria-sort', th.dataset.key === tbl.sortKey ? (tbl.sortDir > 0 ? 'ascending' : 'descending') : 'none');
+    });
+  }
+
+  function downloadCSV() {
+    filterRows();
+    const cols = ['id', 'nama', 'tipe', 'zona', 'tahun', 'lat', 'lng', 'luas_tanah', 'luas_bangunan', 'harga_m2', 'harga_total'];
+    const csv = [cols.join(',')].concat(
+      tbl.rows.map((r) => cols.map((c) => `"${String(r[c]).replace(/"/g, '""')}"`).join(','))
+    ).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'listing-harga-properti.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  // ======================================================
+  // UPDATE GLOBAL
+  // ======================================================
+  function refresh() {
+    state.breaks = quantileBreaks(state.grid.features.map((f) => priceOf(f)), cfg.COLORS.length);
+    gridLayer.setStyle(styleCell);
+    renderLegend();
+    renderKPI();
+    renderInsights();
+    renderChartZona();
+    renderChartTren();
+    $('#out-tahun').textContent = state.tahun;
+  }
+
+  // ---------- Event ----------
+  function bindEvents() {
+    // Navbar mobile
+    const toggle = $('.nav__toggle'), menu = $('#nav-menu');
+    toggle.addEventListener('click', () => {
+      const open = toggle.getAttribute('aria-expanded') === 'true';
+      toggle.setAttribute('aria-expanded', String(!open));
+      menu.classList.toggle('is-open', !open);
+    });
+    menu.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => {
+      toggle.setAttribute('aria-expanded', 'false'); menu.classList.remove('is-open');
+    }));
+
+    // Highlight menu sesuai section yang terlihat
+    const links = [...menu.querySelectorAll('a')];
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) links.forEach((l) => l.classList.toggle('is-active', l.getAttribute('href') === '#' + e.target.id));
+      });
+    }, { rootMargin: '-45% 0px -50% 0px' });
+    ['peta', 'insight', 'tren', 'data', 'metodologi'].forEach((id) => io.observe(document.getElementById(id)));
+
+    // Jenis properti (segmented)
+    const segBtns = document.querySelectorAll('#ctl-tipe button');
+    segBtns.forEach((b) => b.addEventListener('click', () => {
+      segBtns.forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+      state.tipe = b.dataset.value;
+      refresh();
+    }));
+
+    // Tahun
+    const yr = $('#ctl-tahun');
+    yr.addEventListener('input', () => { state.tahun = +yr.value; refresh(); });
+
+    // Animasi tahun
+    let timer = null;
+    const playBtn = $('#btn-play');
+    playBtn.addEventListener('click', () => {
+      if (timer) { stop(); return; }
+      playBtn.setAttribute('aria-pressed', 'true');
+      playBtn.querySelector('span').textContent = 'Hentikan';
+      state.tahun = state.years[0]; yr.value = state.tahun; refresh();
+      timer = setInterval(() => {
+        const i = state.years.indexOf(state.tahun);
+        if (i >= state.years.length - 1) { stop(); return; }
+        state.tahun = state.years[i + 1]; yr.value = state.tahun; refresh();
+      }, 1100);
+    });
+    function stop() {
+      clearInterval(timer); timer = null;
+      playBtn.setAttribute('aria-pressed', 'false');
+      playBtn.querySelector('span').textContent = 'Putar animasi';
+    }
+
+    // Lapisan
+    $('#ctl-grid').addEventListener('change', (e) => {
+      e.target.checked ? gridLayer.addTo(map) : map.removeLayer(gridLayer);
+    });
+    $('#ctl-listing').addEventListener('change', (e) => {
+      e.target.checked ? listingLayer.addTo(map) : map.removeLayer(listingLayer);
+      renderLegend();
+    });
+    $('#ctl-basemap').addEventListener('change', (e) => setBasemap(e.target.value));
+    $('#ctl-opacity').addEventListener('input', (e) => {
+      gridOpacity = +e.target.value; gridLayer.setStyle(styleCell);
+    });
+
+    // Tabel
+    let deb;
+    $('#tbl-search').addEventListener('input', (e) => {
+      clearTimeout(deb);
+      deb = setTimeout(() => { tbl.q = e.target.value; tbl.page = 0; renderTable(); }, 150);
+    });
+    $('#tbl-tipe').addEventListener('change', (e) => { tbl.tipe = e.target.value; tbl.page = 0; renderTable(); });
+    $('#tbl-zona').addEventListener('change', (e) => { tbl.zona = e.target.value; tbl.page = 0; renderTable(); });
+    document.querySelectorAll('#tbl th').forEach((th) => th.addEventListener('click', () => {
+      const k = th.dataset.key;
+      tbl.sortDir = tbl.sortKey === k ? -tbl.sortDir : -1;
+      tbl.sortKey = k; renderTable();
+    }));
+    $('#pg-prev').addEventListener('click', () => { tbl.page--; renderTable(); });
+    $('#pg-next').addEventListener('click', () => { tbl.page++; renderTable(); });
+    const tbody = $('#tbl tbody');
+    tbody.addEventListener('click', (e) => { const tr = e.target.closest('tr[data-id]'); if (tr) focusListing(tr.dataset.id); });
+    tbody.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { const tr = e.target.closest('tr[data-id]'); if (tr) focusListing(tr.dataset.id); }
+    });
+    $('#btn-csv').addEventListener('click', downloadCSV);
+  }
+
+  // ======================================================
+  // INIT
+  // ======================================================
+  async function init() {
+    try {
+      const [grid, listings] = await Promise.all([DataAPI.getGrid(), DataAPI.getListings()]);
+      state.grid = grid;
+      state.listings = listings.data;
+      state.years = grid.meta.tahun;
+      state.tahun = state.years.at(-1);
+
+      const yr = $('#ctl-tahun');
+      yr.min = state.years[0]; yr.max = state.years.at(-1); yr.value = state.tahun;
+      $('#ticks-tahun').innerHTML = state.years.map((y) => `<span>${y}</span>`).join('');
+      const zonas = [...new Set(state.listings.map((d) => d.zona))].sort();
+      $('#tbl-zona').insertAdjacentHTML('beforeend', zonas.map((z) => `<option>${esc(z)}</option>`).join(''));
+
+      buildGridLayer();
+      buildListingLayer();
+      bindEvents();
+      refresh();
+      renderTable();
+    } catch (err) {
+      console.error(err);
+      $('#map').innerHTML = `<div style="padding:2rem" class="muted">Data gagal dimuat. Jika membuka file langsung (file://), jalankan lewat server lokal, misalnya <code>npx serve frontend</code>.<br><small>${esc(err.message)}</small></div>`;
+    }
+  }
+
+  init();
+})();

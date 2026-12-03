@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geodata Harga Properti Kawasan Bintaro | Prototipe Luaran Magang</title>
+  <meta name="description" content="Peta interaktif sebaran harga properti per meter persegi di kawasan studi, lengkap dengan tren tahunan, perbandingan zona, dan tabel listing." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <a class="skip-link" href="#peta">Lewati ke peta</a>
+
+  <!-- ============ NAVBAR ============ -->
+  <header class="nav" id="top">
+    <div class="container nav__inner">
+      <a class="brand" href="#top" aria-label="Beranda">
+        <span class="brand__mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 2 3 7v10l9 5 9-5V7l-9-5Zm0 2.3 6.9 3.8L12 12 5.1 8.1 12 4.3ZM5 9.8l6 3.4v6.6l-6-3.3V9.8Zm8 10V13.2l6-3.4v6.7l-6 3.3Z"/></svg>
+        </span>
+        <span class="brand__text">Geo<strong>Properti</strong></span>
+      </a>
+      <button class="nav__toggle" aria-expanded="false" aria-controls="nav-menu" aria-label="Buka menu">
+        <span></span><span></span><span></span>
+      </button>
+      <nav id="nav-menu" class="nav__menu" aria-label="Navigasi utama">
+        <a href="#peta">Peta</a>
+        <a href="#insight">Insight</a>
+        <a href="#tren">Tren</a>
+        <a href="#data">Data</a>
+        <a href="#metodologi">Metodologi</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ HERO / ARTIKEL ============ -->
+    <section class="hero">
+      <div class="container hero__inner">
+        <p class="kicker">Geodata &middot; Harga Properti</p>
+        <h1>Peta Sebaran Harga Properti per m&sup2; di Kawasan Bintaro dan Sekitarnya</h1>
+        <p class="lead">
+          Halaman ini memetakan harga properti per meter persegi dalam grid heksagon, sehingga pola
+          wilayah mahal dan wilayah yang masih terjangkau bisa terbaca dalam sekali lihat.
+          Pilih jenis properti dan tahun, lalu arahkan kursor ke peta untuk melihat detailnya.
+        </p>
+        <div class="byline">
+          <span class="avatar" aria-hidden="true">Z</span>
+          <div>
+            <strong>Zahra</strong>
+            <span class="muted">Luaran Magang &middot; PT Jaya Real Property &middot; <time datetime="2026-12-03">3 Desember 2026</time></span>
+          </div>
+        </div>
+        <div class="notice" role="note">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-6h2v6Zm0-8h-2V7h2v2Z"/></svg>
+          <p><strong>Prototipe.</strong> Semua angka di halaman ini masih <em>data contoh</em> (sintetis) untuk keperluan desain antarmuka, bukan data resmi perusahaan maupun data pasar.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ KPI ============ -->
+    <section class="container kpis" aria-label="Ringkasan angka">
+      <article class="kpi">
+        <p class="kpi__label">Rata-rata harga / m&sup2;</p>
+        <p class="kpi__value" id="kpi-avg">&ndash;</p>
+        <p class="kpi__hint" id="kpi-avg-hint">&nbsp;</p>
+      </article>
+      <article class="kpi">
+        <p class="kpi__label">Median harga / m&sup2;</p>
+        <p class="kpi__value" id="kpi-median">&ndash;</p>
+        <p class="kpi__hint">nilai tengah seluruh sel grid</p>
+      </article>
+      <article class="kpi">
+        <p class="kpi__label">Kenaikan tahunan</p>
+        <p class="kpi__value" id="kpi-yoy">&ndash;</p>
+        <p class="kpi__hint" id="kpi-yoy-hint">&nbsp;</p>
+      </article>
+      <article class="kpi">
+        <p class="kpi__label">Zona termahal</p>
+        <p class="kpi__value" id="kpi-top">&ndash;</p>
+        <p class="kpi__hint" id="kpi-top-hint">&nbsp;</p>
+      </article>
+    </section>
+
+    <!-- ============ PETA ============ -->
+    <section class="section" id="peta">
+      <div class="container">
+        <div class="section__head">
+          <h2>Peta Interaktif</h2>
+          <p class="muted">Warna sel menunjukkan rata-rata harga per m&sup2;. Makin gelap, makin mahal.</p>
+        </div>
+
+        <div class="mapwrap">
+          <!-- Panel kontrol -->
+          <aside class="panel" aria-label="Pengaturan peta">
+            <div class="field">
+              <span class="field__label" id="lbl-tipe">Jenis properti</span>
+              <div class="seg" role="radiogroup" aria-labelledby="lbl-tipe" id="ctl-tipe">
+                <button role="radio" aria-checked="true" data-value="rumah">Rumah</button>
+                <button role="radio" aria-checked="false" data-value="ruko">Ruko</button>
+                <button role="radio" aria-checked="false" data-value="kavling">Kavling</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="field__label" for="ctl-tahun">Tahun <output id="out-tahun" for="ctl-tahun">2025</output></label>
+              <input type="range" id="ctl-tahun" min="2021" max="2025" step="1" value="2025" />
+              <div class="ticks" id="ticks-tahun" aria-hidden="true"></div>
+              <button class="btn btn--ghost btn--sm" id="btn-play" type="button" aria-pressed="false">
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
+                <span>Putar animasi</span>
+              </button>
+            </div>
+
+            <div class="field">
+              <span class="field__label">Lapisan</span>
+              <label class="check"><input type="checkbox" id="ctl-grid" checked /> Grid harga (heksagon)</label>
+              <label class="check"><input type="checkbox" id="ctl-listing" /> Titik listing</label>
+            </div>
+
+            <div class="field">
+              <label class="field__label" for="ctl-basemap">Peta dasar</label>
+              <select id="ctl-basemap">
+                <option value="light">Terang</option>
+                <option value="osm">OpenStreetMap</option>
+                <option value="sat">Citra satelit</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label class="field__label" for="ctl-opacity">Transparansi grid</label>
+              <input type="range" id="ctl-opacity" min="0.2" max="1" step="0.05" value="0.75" />
+            </div>
+
+            <!-- Info sel yang di-hover -->
+            <div class="info" id="info" aria-live="polite">
+              <p class="muted small">Arahkan kursor atau ketuk sel grid untuk melihat detail.</p>
+            </div>
+          </aside>
+
+          <!-- Peta -->
+          <div class="map" id="map" role="region" aria-label="Peta harga properti"></div>
+
+          <!-- Legenda -->
+          <div class="legend" id="legend" aria-label="Legenda"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ INSIGHT ============ -->
+    <section class="section section--alt" id="insight">
+      <div class="container">
+        <div class="section__head">
+          <h2>Insight per Zona</h2>
+          <p class="muted">Perbandingan rata-rata harga per m&sup2; antarzona untuk pilihan jenis properti dan tahun yang aktif.</p>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h3 class="card__title">Rata-rata harga per zona</h3>
+            <div class="chart-box"><canvas id="chart-zona" aria-label="Grafik batang harga per zona" role="img"></canvas></div>
+          </div>
+          <div class="card">
+            <h3 class="card__title">Catatan cepat</h3>
+            <ul class="insights" id="insight-list"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ TREN ============ -->
+    <section class="section" id="tren">
+      <div class="container">
+        <div class="section__head">
+          <h2>Tren Harga 2021&ndash;2025</h2>
+          <p class="muted">Pergerakan rata-rata harga per m&sup2; per jenis properti di seluruh area studi.</p>
+        </div>
+        <div class="card">
+          <div class="chart-box chart-box--wide"><canvas id="chart-tren" aria-label="Grafik garis tren harga" role="img"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ TABEL DATA ============ -->
+    <section class="section section--alt" id="data">
+      <div class="container">
+        <div class="section__head">
+          <h2>Data Listing</h2>
+          <p class="muted">Klik baris untuk menampilkan lokasinya di peta. Klik judul kolom untuk mengurutkan.</p>
+        </div>
+        <div class="card">
+          <div class="toolbar">
+            <input type="search" id="tbl-search" placeholder="Cari nama, zona, atau ID..." aria-label="Cari listing" />
+            <select id="tbl-tipe" aria-label="Filter jenis">
+              <option value="">Semua jenis</option>
+              <option value="rumah">Rumah</option>
+              <option value="ruko">Ruko</option>
+              <option value="kavling">Kavling</option>
+            </select>
+            <select id="tbl-zona" aria-label="Filter zona">
+              <option value="">Semua zona</option>
+            </select>
+            <button class="btn btn--ghost btn--sm" id="btn-csv" type="button">Unduh CSV</button>
+          </div>
+          <div class="table-scroll">
+            <table class="table" id="tbl">
+              <thead>
+                <tr>
+                  <th data-key="id" scope="col">ID</th>
+                  <th data-key="nama" scope="col">Nama</th>
+                  <th data-key="tipe" scope="col">Jenis</th>
+                  <th data-key="zona" scope="col">Zona</th>
+                  <th data-key="tahun" scope="col" class="num">Tahun</th>
+                  <th data-key="luas_tanah" scope="col" class="num">LT (m&sup2;)</th>
+                  <th data-key="harga_m2" scope="col" class="num">Harga / m&sup2;</th>
+                  <th data-key="harga_total" scope="col" class="num">Harga total</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <span class="muted small" id="tbl-info"></span>
+            <div class="pager__btns">
+              <button class="btn btn--ghost btn--sm" id="pg-prev" type="button">Sebelumnya</button>
+              <button class="btn btn--ghost btn--sm" id="pg-next" type="button">Berikutnya</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ METODOLOGI ============ -->
+    <section class="section" id="metodologi">
+      <div class="container narrow">
+        <div class="section__head">
+          <h2>Metodologi</h2>
+        </div>
+        <ol class="steps">
+          <li><strong>Pengumpulan data.</strong> Data harga dihimpun dari listing properti dan data internal (akan diisi pada tahap back end). Setiap data dicatat koordinat, jenis, luas tanah, dan harga.</li>
+          <li><strong>Pembersihan.</strong> Listing ganda, harga yang tidak wajar (outlier), dan titik tanpa koordinat disaring terlebih dahulu.</li>
+          <li><strong>Normalisasi.</strong> Harga dikonversi menjadi harga per m&sup2; luas tanah agar properti dengan ukuran berbeda bisa dibandingkan.</li>
+          <li><strong>Agregasi spasial.</strong> Titik dikelompokkan ke grid heksagon berukuran seragam, lalu dihitung rata-ratanya per sel.</li>
+          <li><strong>Klasifikasi warna.</strong> Nilai dibagi ke dalam 6 kelas dengan metode kuantil agar sebaran warna seimbang.</li>
+        </ol>
+        <div class="notice notice--soft" role="note">
+          <p><strong>Batasan.</strong> Harga penawaran di listing belum tentu sama dengan harga transaksi. Pada prototipe ini seluruh data adalah data contoh, batas area studi bersifat perkiraan, dan grid tidak mengikuti batas administrasi.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer__inner">
+      <p>&copy; 2026 Prototipe luaran magang. Peta dasar &copy; kontributor OpenStreetMap, CARTO, Esri.</p>
+      <a href="#top" class="muted">Kembali ke atas &uarr;</a>
+    </div>
+  </footer>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="vendor/chartjs/chart.umd.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
