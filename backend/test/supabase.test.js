@@ -44,4 +44,5 @@ test('Supabase: salah isi URL atau kunci langsung diberi pesan yang jelas', () =
   assert.match(explain({ message: 'Invalid API key' }, 'x'), /service_role/);
   assert.match(explain({ message: 'TypeError: fetch failed' }, 'x'), /Project URL/);
   assert.match(explain({ message: 'new row violates row-level security policy' }, 'x'), /anon/);
+  assert.match(explain({ message: 'permission denied for table settings' }, 'cek tabel'), /schema\.sql.*Detail saat cek tabel: permission denied/);
 });

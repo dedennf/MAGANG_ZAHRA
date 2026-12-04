@@ -54,6 +54,14 @@ create table if not exists public.rasters (
   updated_at timestamptz not null default now()
 );
 
+-- Hak akses untuk server. Proyek Supabase baru tidak selalu memberi hak otomatis ke
+-- peran service_role, tanpa ini muncul error "permission denied for table".
+grant usage on schema public to service_role;
+grant select, insert, update, delete on table public.settings, public.listings, public.models, public.rasters to service_role;
+
+-- Pastikan kunci publik tidak punya hak apa pun atas tabel ini.
+revoke all on table public.settings, public.listings, public.models, public.rasters from anon, authenticated;
+
 -- Kunci semua tabel: RLS aktif tanpa policy, jadi kunci publik (anon) tidak bisa
 -- membaca atau mengubah apa pun. Hanya server (kunci service role) yang bisa akses.
 alter table public.settings enable row level security;
