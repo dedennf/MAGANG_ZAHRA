@@ -564,7 +564,7 @@
         if (e.isIntersecting) links.forEach((l) => l.classList.toggle('is-active', l.getAttribute('href') === '#' + e.target.id));
       });
     }, { rootMargin: '-45% 0px -50% 0px' });
-    ['peta', 'model3d', 'insight', 'tren', 'data', 'metodologi', 'tentang'].forEach((id) => io.observe(document.getElementById(id)));
+    ['latar', 'peta', 'model3d', 'insight', 'tren', 'data', 'metodologi', 'penutup', 'tentang'].forEach((id) => { const el = document.getElementById(id); if (el) io.observe(el); });
 
     // Jenis properti (segmented)
     const segBtns = document.querySelectorAll('#ctl-tipe button');
@@ -625,6 +625,18 @@
     $('#btn-zoom-aoi').addEventListener('click', () => {
       const b = rasterBounds(); if (b) map.fitBounds(b, { maxZoom: 19 });
     });
+    // Tombol "Tampilkan di peta" di teks penjelasan: nyalakan lapisan lalu gulir ke peta
+    const nyalakan = (id) => {
+      const cb = $(`#${id}`);
+      if (cb && !cb.disabled && !cb.checked) { cb.checked = true; cb.dispatchEvent(new Event('change')); }
+    };
+    document.querySelectorAll('[data-peta]').forEach((btn) => btn.addEventListener('click', () => {
+      const aksi = btn.dataset.peta;
+      nyalakan(`ctl-${aksi}`);
+      if (aksi === 'ortho' || aksi === 'dem') $('#btn-zoom-aoi').click();
+      if (aksi === 'grid' || aksi === 'listing') map.setView(cfg.MAP_CENTER, cfg.MAP_ZOOM);
+      document.getElementById('peta').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }));
     $('#ctl-basemap').addEventListener('change', (e) => setBasemap(e.target.value));
     $('#ctl-opacity').addEventListener('input', (e) => {
       gridOpacity = +e.target.value; gridLayer.setStyle(styleCell);
