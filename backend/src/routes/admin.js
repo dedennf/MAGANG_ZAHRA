@@ -2,7 +2,8 @@
 const express = require('express');
 const auth = require('../auth');
 const repo = require('../repo');
-const up = require('../uploads');
+const up = require('../files');
+const { getStore } = require('../store');
 const { parseCSV, toCSV } = require('../csv');
 const { ValidationError } = repo;
 
@@ -11,145 +12,145 @@ const r = express.Router();
 // ---------- sesi ----------
 r.post('/login', express.json(), auth.login);
 r.post('/logout', auth.logout);
-r.get('/me', (req, res) => {
-  const user = auth.currentUser(req);
+r.get('/me', async (req, res) => {
+  const user = await auth.currentUser(req);
   user ? res.json({ user }) : res.status(401).json({ error: 'Belum login.' });
 });
 
 // semua route di bawah ini wajib login
 r.use(auth.requireAdmin);
+
+// ---------- unggah file ----------
+// mode lokal: browser mengirim isi file mentah ke sini (mode Supabase langsung ke Storage)
+r.put('/uploads/put', express.raw({ type: () => true, limit: '160mb' }), (req, res) => {
+  const files = getStore().files;
+  if (files.mode !== 'local') return res.status(404).json({ error: 'Tidak tersedia.' });
+  const err = files.acceptPut(req.query, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0));
+  if (err) return res.status(400).json({ error: err });
+  res.json({ ok: true });
+});
+
 r.use(express.json({ limit: '2mb' }));
 
+r.post('/uploads', async (req, res) => res.json(await up.startUpload(req.body || {})));
 r.put('/password', auth.changePassword);
 
-/** Untuk form multipart: metadata dikirim sebagai field teks "data" berisi JSON. */
-function bodyData(req) {
-  if (req.is('multipart/form-data')) {
-    try { return JSON.parse(req.body?.data || '{}'); } catch { throw new ValidationError('Data form tidak valid.'); }
-  }
-  return req.body || {};
-}
-
 // ======================= IDENTITAS =======================
-r.get('/identity', (req, res) => res.json(repo.getIdentity()));
-r.put('/identity', (req, res) => res.json(repo.updateIdentity(req.body || {})));
+r.get('/identity', async (req, res) => res.json(await repo.getIdentity()));
+r.put('/identity', async (req, res) => res.json(await repo.updateIdentity(req.body || {})));
 
-// unggah logo kampus / foto pembuat
-r.post('/identity/:field', up.accept({ file: 'logo' }), (req, res) => {
+const IMG_FIELDS = { logo_kampus: 'assets/logo/logo-upi.png', foto: null };
+// pasang logo kampus / foto pembuat dari file yang sudah diunggah
+r.post('/identity/:field', async (req, res) => {
   const field = req.params.field;
-  if (!['logo_kampus', 'foto'].includes(field)) throw new ValidationError('Field tidak dikenal.');
-  const f = up.fileOf(req, 'file');
-  if (!f) throw new ValidationError('Pilih file gambar dulu.');
-  const old = repo.getIdentity()[field];
-  const url = up.save(f, 'logo');
-  const out = repo.updateIdentity({ [field]: url });
-  up.removeIfUploaded(old);
+  if (!(field in IMG_FIELDS)) throw new ValidationError('Field tidak dikenal.');
+  const old = (await repo.getIdentity())[field];
+  const url = await up.acceptFile(req.body?.url, 'logo', null);
+  if (!url) throw new ValidationError('Pilih file gambar dulu.');
+  const out = await repo.updateIdentity({ [field]: url });
+  await up.removeIfUploaded(old);
   res.json(out);
 });
-r.delete('/identity/:field', (req, res) => {
+r.delete('/identity/:field', async (req, res) => {
   const field = req.params.field;
-  if (!['logo_kampus', 'foto'].includes(field)) throw new ValidationError('Field tidak dikenal.');
-  const old = repo.getIdentity()[field];
-  const def = field === 'logo_kampus' ? 'assets/logo/logo-upi.png' : null;
-  const out = repo.updateIdentity({ [field]: def });
-  up.removeIfUploaded(old);
+  if (!(field in IMG_FIELDS)) throw new ValidationError('Field tidak dikenal.');
+  const old = (await repo.getIdentity())[field];
+  const out = await repo.updateIdentity({ [field]: IMG_FIELDS[field] });
+  await up.removeIfUploaded(old);
   res.json(out);
 });
+
+// ======================= KONTEN ARTIKEL =======================
+r.get('/konten', async (req, res) => res.json(await repo.getKonten()));
+r.put('/konten', async (req, res) => res.json(await repo.updateKonten(req.body || {})));
 
 // ======================= LISTING =======================
-r.get('/listings', (req, res) => res.json({ data: repo.listListings() }));
-r.post('/listings', (req, res) => res.status(201).json(repo.createListing(req.body || {})));
-r.put('/listings/:id', (req, res) => {
-  const d = repo.updateListing(req.params.id, req.body || {});
+r.get('/listings', async (req, res) => res.json({ data: await repo.listListings() }));
+r.post('/listings', async (req, res) => res.status(201).json(await repo.createListing(req.body || {})));
+r.put('/listings/:id', async (req, res) => {
+  const d = await repo.updateListing(req.params.id, req.body || {});
   d ? res.json(d) : res.status(404).json({ error: 'Listing tidak ditemukan.' });
 });
-r.delete('/listings/:id', (req, res) => {
-  repo.deleteListing(req.params.id) ? res.json({ ok: true }) : res.status(404).json({ error: 'Listing tidak ditemukan.' });
+r.delete('/listings/:id', async (req, res) => {
+  (await repo.deleteListing(req.params.id)) ? res.json({ ok: true }) : res.status(404).json({ error: 'Listing tidak ditemukan.' });
 });
-r.post('/listings/import', up.accept({ file: 'csv' }), (req, res) => {
-  const f = up.fileOf(req, 'file');
-  if (!f) throw new ValidationError('Pilih file CSV dulu.');
-  const rows = parseCSV(f.buffer.toString('utf8'));
+r.post('/listings/import', async (req, res) => {
+  const text = await up.takeTempText('csv', req.body?.path);
+  const rows = parseCSV(text);
   if (!rows.length) throw new ValidationError('CSV kosong atau tidak ada baris data.');
   const mode = req.body?.mode === 'replace' ? 'replace' : 'append';
-  const n = repo.importListings(rows, mode);
+  const n = await repo.importListings(rows, mode);
   res.json({ ok: true, jumlah: n, mode });
 });
-r.get('/listings/export.csv', (req, res) => {
+r.get('/listings/export.csv', async (req, res) => {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="listing.csv"');
-  res.send('﻿' + toCSV(repo.listListings(), repo.LISTING_COLS));
+  res.send('﻿' + toCSV(await repo.listListings(), repo.LISTING_COLS));
 });
 
 // ======================= GRID =======================
-r.put('/grid', up.accept({ file: 'geojson' }), (req, res) => {
-  const f = up.fileOf(req, 'file');
-  if (!f) throw new ValidationError('Pilih file GeoJSON dulu.');
+r.put('/grid', async (req, res) => {
+  const text = await up.takeTempText('geojson', req.body?.path);
   let gj;
-  try { gj = JSON.parse(f.buffer.toString('utf8')); } catch { throw new ValidationError('File bukan JSON yang valid.'); }
-  res.json(repo.setGrid(gj));
+  try { gj = JSON.parse(text); } catch { throw new ValidationError('File bukan JSON yang valid.'); }
+  res.json(await repo.setGrid(gj));
 });
 
 // ======================= MODEL 3D =======================
-const modelUpload = up.accept({ file: 'model', poster: 'poster' });
-
-r.post('/models', modelUpload, (req, res) => {
-  const b = bodyData(req);
-  const f = up.fileOf(req, 'file'), p = up.fileOf(req, 'poster');
-  if (f) b.file = up.save(f, 'model');
-  if (p) b.poster = up.save(p, 'poster');
-  const m = repo.cleanModel(b);
-  if (repo.getModel(m.id)) throw new ValidationError(`ID ${m.id} sudah dipakai.`);
-  res.status(201).json(repo.saveModel(m));
+r.post('/models', async (req, res) => {
+  const b = req.body || {};
+  if (!b.file) throw new ValidationError('File model (.glb) wajib diunggah.');
+  const m = repo.cleanModel({ ...b, file: 'cek', poster: null });
+  if (await repo.getModel(m.id)) throw new ValidationError(`ID ${m.id} sudah dipakai.`);
+  m.file = await up.acceptFile(b.file, 'model', null);
+  m.poster = await up.acceptFile(b.poster, 'poster', null);
+  res.status(201).json(await repo.saveModel(m));
 });
-r.put('/models/:id', modelUpload, (req, res) => {
-  const old = repo.getModel(req.params.id);
+r.put('/models/:id', async (req, res) => {
+  const old = await repo.getModel(req.params.id);
   if (!old) return res.status(404).json({ error: 'Model tidak ditemukan.' });
-  const b = bodyData(req);
-  const f = up.fileOf(req, 'file'), p = up.fileOf(req, 'poster');
-  b.file = f ? up.save(f, 'model') : old.file;
-  b.poster = p ? up.save(p, 'poster') : (b.hapus_poster ? null : old.poster);
-  const saved = repo.saveModel(repo.cleanModel(b, old));
-  if (f) up.removeIfUploaded(old.file);
-  if (old.poster && old.poster !== saved.poster) up.removeIfUploaded(old.poster);
+  const b = req.body || {};
+  const m = repo.cleanModel({ ...b, file: old.file, poster: null }, old);
+  m.file = await up.acceptFile(b.file, 'model', old.file);
+  m.poster = b.hapus_poster ? null : await up.acceptFile(b.poster, 'poster', old.poster || null);
+  const saved = await repo.saveModel(m);
+  if (old.file !== saved.file) await up.removeIfUploaded(old.file);
+  if (old.poster && old.poster !== saved.poster) await up.removeIfUploaded(old.poster);
   res.json(saved);
 });
-r.delete('/models/:id', (req, res) => {
-  const old = repo.getModel(req.params.id);
+r.delete('/models/:id', async (req, res) => {
+  const old = await repo.getModel(req.params.id);
   if (!old) return res.status(404).json({ error: 'Model tidak ditemukan.' });
-  repo.deleteModel(old.id);
-  up.removeIfUploaded(old.file);
-  up.removeIfUploaded(old.poster);
+  await repo.deleteModel(old.id);
+  await up.removeIfUploaded(old.file);
+  await up.removeIfUploaded(old.poster);
   res.json({ ok: true });
 });
 
 // ======================= RASTER =======================
-const rasterUpload = up.accept({ file: 'raster' });
-
-r.post('/rasters', rasterUpload, (req, res) => {
-  const b = bodyData(req);
-  const f = up.fileOf(req, 'file');
-  if (f) { b.url = up.save(f, 'raster'); b.format = 'image'; }
-  const x = repo.cleanRaster(b);
-  if (repo.getRaster(x.id)) throw new ValidationError(`ID ${x.id} sudah dipakai.`);
-  res.status(201).json(repo.saveRaster(x));
+/** Gambar baru dikirim sebagai "file_url" (hasil unggah). Format tile memakai "url" teks biasa. */
+async function rasterBody(b, old) {
+  if (b.file_url) return { ...b, format: 'image', url: await up.acceptFile(b.file_url, 'raster', null) };
+  if (b.format === 'image') return { ...b, url: old?.format === 'image' ? old.url : null };
+  return b;
+}
+r.post('/rasters', async (req, res) => {
+  const x = repo.cleanRaster(await rasterBody(req.body || {}, null));
+  if (await repo.getRaster(x.id)) throw new ValidationError(`ID ${x.id} sudah dipakai.`);
+  res.status(201).json(await repo.saveRaster(x));
 });
-r.put('/rasters/:id', rasterUpload, (req, res) => {
-  const old = repo.getRaster(req.params.id);
+r.put('/rasters/:id', async (req, res) => {
+  const old = await repo.getRaster(req.params.id);
   if (!old) return res.status(404).json({ error: 'Lapisan tidak ditemukan.' });
-  const b = bodyData(req);
-  const f = up.fileOf(req, 'file');
-  if (f) { b.url = up.save(f, 'raster'); b.format = 'image'; }
-  else if (b.format === old.format && !b.url) b.url = old.url;
-  const saved = repo.saveRaster(repo.cleanRaster(b, old));
-  if (old.url !== saved.url) up.removeIfUploaded(old.url);
+  const saved = await repo.saveRaster(repo.cleanRaster(await rasterBody(req.body || {}, old), old));
+  if (old.url !== saved.url) await up.removeIfUploaded(old.url);
   res.json(saved);
 });
-r.delete('/rasters/:id', (req, res) => {
-  const old = repo.getRaster(req.params.id);
+r.delete('/rasters/:id', async (req, res) => {
+  const old = await repo.getRaster(req.params.id);
   if (!old) return res.status(404).json({ error: 'Lapisan tidak ditemukan.' });
-  repo.deleteRaster(old.id);
-  up.removeIfUploaded(old.url);
+  await repo.deleteRaster(old.id);
+  await up.removeIfUploaded(old.url);
   res.json({ ok: true });
 });
 

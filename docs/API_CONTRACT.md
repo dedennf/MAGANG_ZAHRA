@@ -1,4 +1,4 @@
-# Kontrak API (rancangan untuk tahap back end)
+# Kontrak API
 
 Back end (`backend/`) menyediakan endpoint di bawah dengan **bentuk respons yang sama** seperti
 file statis di `frontend/data/`. Dengan `DATA_MODE: 'auto'` (bawaan), front end otomatis memakai API
@@ -52,6 +52,13 @@ Sama dengan `frontend/data/rasters.json`: `{ meta, data: [{ id, nama, jenis: "or
 
 ---
 
+## `GET /api/konten`
+Teks artikel halaman utama. Bentuk sama dengan `frontend/data/konten.json`. `draft: true` menampilkan label "teks contoh".
+Teks mendukung `**tebal**` dan `*miring*`.
+
+## `GET /api/health`
+`{ ok: true }` bila penyimpanan siap. Bila Supabase belum diatur atau tabel belum dibuat: status 503 dengan `{ ok: false, error }`.
+
 # API Admin (wajib login)
 
 Semua di bawah `/api/admin`. Login membuat cookie sesi `sid` (HttpOnly, SameSite=Strict).
@@ -64,16 +71,29 @@ Error dikembalikan sebagai `{ "error": "pesan" }`.
 | POST | `/logout` | |
 | GET | `/me` | cek sesi |
 | PUT | `/password` | `{ lama, baru }` (min. 8 karakter) |
+| POST | `/uploads` | minta izin unggah `{ kind, name, size }` (lihat di bawah) |
 | PUT | `/identity` | ubah identitas (JSON) |
-| POST / DELETE | `/identity/logo_kampus`, `/identity/foto` | unggah (multipart `file`) / kembalikan bawaan |
+| POST / DELETE | `/identity/logo_kampus`, `/identity/foto` | `{ url }` hasil unggahan / kembalikan bawaan |
+| GET / PUT | `/konten` | teks artikel (bentuk sama dengan `frontend/data/konten.json`) |
 | GET / POST | `/listings` | daftar / tambah |
 | PUT / DELETE | `/listings/:id` | ubah / hapus |
-| POST | `/listings/import` | multipart `file` (CSV) + `mode` = `append` atau `replace` |
+| POST | `/listings/import` | `{ path, mode }`, path hasil unggahan CSV, `mode` = `append` atau `replace` |
 | GET | `/listings/export.csv` | unduh semua listing |
-| PUT | `/grid` | multipart `file` (GeoJSON), mengganti seluruh grid |
-| POST | `/models` | multipart: `data` (JSON) + `file` (.glb) + `poster` (opsional) |
-| PUT / DELETE | `/models/:id` | file boleh tidak dikirim saat ubah |
-| POST | `/rasters` | multipart: `data` (JSON) + `file` (PNG/JPG) atau `data.format = "tiles"` + `data.url` |
+| PUT | `/grid` | `{ path }` hasil unggahan GeoJSON, mengganti seluruh grid |
+| POST | `/models` | JSON model + `file` (URL .glb hasil unggahan) + `poster` (opsional) |
+| PUT / DELETE | `/models/:id` | kirim `file` lama bila tidak diganti, `hapus_poster: true` untuk membuang poster |
+| POST | `/rasters` | JSON lapisan + `file_url` (gambar hasil unggahan) atau `format = "tiles"` + `url` |
 | PUT / DELETE | `/rasters/:id` | |
 
-Batas ukuran unggahan: model 150 MB, gambar foto udara 80 MB, logo/foto/poster 5 MB, CSV 10 MB, GeoJSON 30 MB.
+## Unggah file (dua langkah)
+Vercel membatasi body permintaan 4,5 MB, jadi file tidak dikirim lewat API.
+1. `POST /api/admin/uploads { kind, name, size }`. `kind`: `model`, `poster`, `raster`, `logo`, `csv`, `geojson`.
+   Server mengecek ekstensi dan ukuran, membuat nama file acak, lalu membalas
+   `{ path, url, upload: { url, method, headers, sameOrigin } }`.
+2. Browser mengirim isi file mentah ke `upload.url` dengan `upload.method` dan `upload.headers`.
+   Online: signed upload URL Supabase Storage (berlaku 2 jam). Lokal: `PUT /api/admin/uploads/put?...` bertanda tangan.
+3. Simpan data dengan `url` (model, poster, raster, logo) atau `path` (CSV, GeoJSON). Server memeriksa file
+   benar-benar ada, ukurannya, dan isinya (GLB wajib berheader `glTF`). File CSV/GeoJSON sementara dihapus setelah dibaca.
+
+Batas ukuran: model 150 MB, gambar foto udara 80 MB, logo/foto/poster 5 MB, CSV 10 MB, GeoJSON 30 MB.
+Di paket gratis Supabase setiap file juga dibatasi 50 MB.

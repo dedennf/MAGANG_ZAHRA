@@ -115,49 +115,24 @@
           <div>
             <p class="kicker">Latar belakang</p>
             <h2>Kenapa harga properti perlu dipetakan</h2>
-            <p class="shead__lead">Angka harga di brosur hanya bercerita soal satu rumah. Begitu ratusan angka itu diletakkan di peta, cerita tentang kawasan mulai kelihatan.</p>
+            <p class="shead__lead" data-k="latar.lead"></p>
           </div>
         </header>
 
         <div class="article reveal">
           <div class="prose">
             <p class="draft-note" role="note"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25Zm17.7-10.2a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z"/></svg> Teks dan angka di bagian ini masih contoh, menunggu finalisasi.</p>
-            <p>Bintaro tumbuh sebagai kawasan hunian di sisi barat daya Jakarta. Akses tol, stasiun KRL, sekolah, dan pusat belanja yang terus bertambah membuat harga lahannya ikut bergerak. Hanya saja geraknya tidak seragam. Satu blok bisa naik cukup tajam, sementara blok di sebelahnya nyaris jalan di tempat. Perbedaan seperti ini gampang tenggelam kalau datanya cuma disajikan sebagai tabel.</p>
-            <p>Peta membantu karena manusia membaca pola ruang jauh lebih cepat daripada membaca deretan angka. Prinsipnya sejalan dengan hukum pertama geografi dari Tobler (1970), yaitu segala sesuatu saling berhubungan, tetapi yang berdekatan lebih kuat hubungannya. Harga sebuah rumah hampir selalu dipengaruhi harga rumah di sekitarnya, jadi wajar kalau harga dianalisis per kawasan, bukan per unit saja.</p>
-            <p>Web ini disusun sebagai luaran magang di PT Jaya Real Property. Isinya merangkum harga penawaran properti menjadi harga per meter persegi, mengelompokkannya ke grid heksagon, lalu melengkapinya dengan foto udara dan model 3D hasil pemotretan drone yang diolah di Agisoft Metashape.</p>
+            <div data-k-paras="latar.paragraf"></div>
           </div>
 
           <aside class="card card--soft attrs">
             <h3 class="card__title">Isi data per properti</h3>
-            <ul class="attrs__list">
-              <li><span>Jenis</span>rumah, ruko, atau kavling</li>
-              <li><span>Lokasi</span>koordinat dan zona kawasan</li>
-              <li><span>Luas</span>luas tanah dalam m&sup2;</li>
-              <li><span>Harga</span>harga penawaran total</li>
-              <li><span>Harga per m&sup2;</span>harga total dibagi luas tanah</li>
-              <li><span>Tahun</span>tahun data dicatat, 2021 sampai 2025</li>
-            </ul>
+            <ul class="attrs__list" data-k-list="latar.data_properti"></ul>
           </aside>
         </div>
 
         <h3 class="subhead reveal">Siapa yang terbantu</h3>
-        <div class="uses">
-          <article class="use reveal">
-            <span class="use__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 21V9l9-6 9 6v12h-6v-7H9v7H3Z"/></svg></span>
-            <h4>Pengembang dan tim pemasaran</h4>
-            <p>Membaca kawasan yang harganya sedang naik, menyusun harga jual yang masuk akal dibanding sekitarnya, dan memilih lokasi untuk proyek berikutnya.</p>
-          </article>
-          <article class="use reveal">
-            <span class="use__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 2 2 7v2h20V7L12 2ZM4 11v7h3v-7H4Zm6.5 0v7h3v-7h-3ZM17 11v7h3v-7h-3ZM2 20v2h20v-2H2Z"/></svg></span>
-            <h4>Pemerintah daerah</h4>
-            <p>Memantau tekanan harga lahan sebagai bahan evaluasi tata ruang, misalnya untuk melihat kawasan yang berkembang lebih cepat dari infrastrukturnya.</p>
-          </article>
-          <article class="use reveal">
-            <span class="use__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5Z"/></svg></span>
-            <h4>Calon pembeli</h4>
-            <p>Membandingkan harga antarzona sebelum memutuskan, sambil melihat kondisi lingkungan lewat foto udara dan bentuk bangunan lewat model 3D.</p>
-          </article>
-        </div>
+        <div class="uses" data-k-list="latar.manfaat"></div>
       </div>
     </section>
 
@@ -236,26 +211,26 @@
             <article class="howto__item reveal">
               <span class="howto__swatch howto__swatch--grid" aria-hidden="true"></span>
               <h4>Grid harga heksagon</h4>
-              <p>Setiap sel heksagon berisi rata-rata harga per m&sup2; dari properti yang jatuh di dalamnya. Warnanya dibagi enam kelas kuantil, jadi tiap warna mewakili jumlah sel yang kurang lebih sama. Sel abu-abu artinya belum ada data, bukan harganya nol.</p>
-              <p class="howto__why">Bentuk heksagon dipilih karena keenam tetangganya berjarak sama dari titik tengah sel, sehingga perbandingan antarsel lebih adil dibanding kotak (Birch dkk., 2007).</p>
+              <p data-k="peta.lapisan.grid.isi"></p>
+              <p class="howto__why" data-k="peta.lapisan.grid.catatan"></p>
               <button class="btn btn--ghost btn--sm" type="button" data-peta="grid">Tampilkan di peta</button>
             </article>
             <article class="howto__item reveal">
               <span class="howto__swatch howto__swatch--dots" aria-hidden="true"></span>
               <h4>Titik listing</h4>
-              <p>Satu titik mewakili satu properti. Warna titik membedakan rumah, ruko, dan kavling. Ketuk titiknya untuk melihat luas, harga total, dan harga per m&sup2;. Lapisan ini berguna untuk mengecek sel grid yang hanya berisi sedikit data.</p>
+              <p data-k="peta.lapisan.listing.isi"></p>
               <button class="btn btn--ghost btn--sm" type="button" data-peta="listing">Tampilkan di peta</button>
             </article>
             <article class="howto__item reveal">
               <span class="howto__swatch howto__swatch--ortho" aria-hidden="true"></span>
               <h4>Ortomosaik</h4>
-              <p>Gabungan foto drone yang sudah dikoreksi kemiringan dan distorsi lensanya, sehingga bisa ditumpuk tepat di atas peta. Dari sini terlihat kepadatan bangunan, jalan lingkungan, dan ruang terbuka di sekitar properti.</p>
+              <p data-k="peta.lapisan.ortho.isi"></p>
               <button class="btn btn--ghost btn--sm" type="button" data-peta="ortho">Tampilkan di peta</button>
             </article>
             <article class="howto__item reveal">
               <span class="howto__swatch howto__swatch--dem" aria-hidden="true"></span>
               <h4>DEM atau elevasi</h4>
-              <p>Model ketinggian permukaan yang dihasilkan Metashape dari foto drone yang sama. Gradasi warnanya menunjukkan bagian yang lebih tinggi dan lebih rendah, nilainya bisa dibaca di legenda. Selama titik tanah belum dipisahkan, tinggi atap dan pohon masih ikut terhitung.</p>
+              <p data-k="peta.lapisan.dem.isi"></p>
               <button class="btn btn--ghost btn--sm" type="button" data-peta="dem">Tampilkan di peta</button>
             </article>
           </div>
@@ -331,15 +306,13 @@
           <div>
             <p class="kicker">Analisis</p>
             <h2>Apa yang terbaca dari peta</h2>
-            <p class="shead__lead">Tiga sudut pandang untuk membaca harga: letak zona, kedekatan dengan akses transportasi, dan kondisi permukaan lahan.</p>
+            <p class="shead__lead" data-k="analisis.lead"></p>
           </div>
         </header>
         <p class="draft-note reveal" role="note"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25Zm17.7-10.2a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z"/></svg> Teks dan angka di bagian ini masih contoh, menunggu finalisasi.</p>
 
         <h3 class="subhead subhead--num reveal"><span>A</span>Harga dan zona</h3>
-        <div class="prose prose--wide reveal">
-          <p>Grafik di bawah mengikuti pilihan jenis properti dan tahun di peta. Polanya cukup konsisten di semua tahun data contoh. Zona pusat selalu paling mahal, lalu harga menurun ke arah pinggir. Ini wajar karena zona pusat menumpuk fasilitas yang paling sering dicari, mulai dari pusat belanja, sekolah, sampai akses keluar masuk kawasan.</p>
-        </div>
+        <div class="prose prose--wide reveal" data-k-paras="analisis.zona.paragraf"></div>
         <div class="grid-2">
           <figure class="card reveal">
             <figcaption class="card__title">Rata-rata harga per zona</figcaption>
@@ -355,18 +328,13 @@
           <h3 class="subhead subhead--num reveal"><span>B</span>Harga dan akses transportasi</h3>
           <div class="article article--flip reveal">
             <div class="prose">
-              <p>Dalam teori harga hedonik, harga sebuah properti dipandang sebagai gabungan nilai dari atribut yang melekat padanya, termasuk lokasinya (Rosen, 1974). Jarak ke stasiun dan gerbang tol adalah salah satu atribut lokasi yang paling terasa bagi penghuni yang setiap hari pulang pergi ke Jakarta.</p>
-              <p>Pada data contoh, properti yang berjarak paling jauh 1 km dari stasiun KRL ditawarkan lebih mahal dibanding yang berjarak lebih dari 3 km. Selisihnya mengecil untuk kavling, kemungkinan karena pembeli kavling lebih memikirkan rencana jangka panjang daripada akses harian. Angka ini masih ilustrasi dan perlu dihitung ulang dengan data asli dan jarak tempuh jalan yang sebenarnya.</p>
+              <div data-k-paras="analisis.akses.paragraf"></div>
               <button class="btn btn--ghost btn--sm" type="button" data-peta="listing">Lihat sebaran titik listing</button>
             </div>
             <figure class="card compare">
-              <figcaption class="card__title">Rata-rata harga rumah per m&sup2; menurut jarak ke stasiun <span class="tag-contoh">contoh</span></figcaption>
-              <ul class="compare__list">
-                <li><span class="compare__label">&le; 1 km</span><span class="compare__bar"><i style="width:100%"></i></span><b>Rp 21,4 jt</b></li>
-                <li><span class="compare__label">1&ndash;3 km</span><span class="compare__bar"><i style="width:84%"></i></span><b>Rp 18,0 jt</b></li>
-                <li><span class="compare__label">&gt; 3 km</span><span class="compare__bar"><i style="width:74%"></i></span><b>Rp 15,8 jt</b></li>
-              </ul>
-              <p class="compare__note">Jarak garis lurus dari titik listing ke stasiun terdekat. Angka belum memakai data asli.</p>
+              <figcaption class="card__title"><span data-k="analisis.akses.grafik_judul"></span> <span class="tag-contoh">contoh</span></figcaption>
+              <ul class="compare__list" data-k-list="analisis.akses.baris"></ul>
+              <p class="compare__note" data-k="analisis.akses.catatan"></p>
             </figure>
           </div>
         </div>
@@ -375,21 +343,15 @@
           <h3 class="subhead subhead--num reveal"><span>C</span>Harga dan kondisi permukaan lahan</h3>
           <div class="article reveal">
             <div class="prose">
-              <p>Foto udara memberi konteks yang tidak muncul di data listing. Ortomosaik memperlihatkan kepadatan bangunan dan lebar jalan lingkungan, sedangkan DEM memperlihatkan bagian lahan yang lebih rendah dari sekitarnya. Area yang rendah patut diberi catatan karena air hujan cenderung berkumpul di sana.</p>
-              <p>Untuk area contoh, sel grid yang berada di bagian paling rendah memiliki rata-rata harga sedikit di bawah sel tetangganya. Temuan ini belum bisa disimpulkan sebagai pengaruh elevasi. Masih perlu dicek bersama data genangan dari BPBD atau pengamatan lapangan, dan DEM perlu difilter dulu supaya hanya menghitung permukaan tanah.</p>
+              <div data-k-paras="analisis.lahan.paragraf"></div>
               <div class="btn-row">
                 <button class="btn btn--ghost btn--sm" type="button" data-peta="dem">Tampilkan DEM</button>
                 <button class="btn btn--ghost btn--sm" type="button" data-peta="ortho">Tampilkan ortomosaik</button>
               </div>
             </div>
             <figure class="card compare">
-              <figcaption class="card__title">Ringkasan area foto udara <span class="tag-contoh">contoh</span></figcaption>
-              <dl class="facts">
-                <div><dt>Luas area pemotretan</dt><dd>&plusmn; 12 ha</dd></div>
-                <div><dt>Selisih elevasi permukaan</dt><dd>&plusmn; 9 m</dd></div>
-                <div><dt>Sel grid di area rendah</dt><dd>4 sel</dd></div>
-                <div><dt>Selisih harga dengan sel tetangga</dt><dd>&minus;6%</dd></div>
-              </dl>
+              <figcaption class="card__title"><span data-k="analisis.lahan.ringkasan_judul"></span> <span class="tag-contoh">contoh</span></figcaption>
+              <dl class="facts" data-k-list="analisis.lahan.ringkasan"></dl>
             </figure>
           </div>
         </div>
@@ -516,18 +478,11 @@
         <div class="article reveal">
           <div class="prose">
             <p class="draft-note" role="note"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25Zm17.7-10.2a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z"/></svg> Teks dan angka di bagian ini masih contoh, menunggu finalisasi.</p>
-            <p>Peta harga per meter persegi memperlihatkan bahwa harga properti di kawasan studi bergerak mengikuti letak zona dan kemudahan akses. Foto udara dan model 3D melengkapi gambaran itu dengan kondisi fisik yang tidak tercatat di data listing.</p>
-            <p>Supaya bisa dipakai untuk keputusan, prototipe ini masih perlu beberapa langkah. Data contoh diganti dengan data asli yang sudah dibersihkan. Harga penawaran sebaiknya dibandingkan dengan harga transaksi bila datanya tersedia. Hasil pengolahan drone juga perlu diperiksa ketelitiannya memakai titik kontrol tanah.</p>
+            <div data-k-paras="penutup.paragraf"></div>
           </div>
           <aside class="card card--soft refs">
             <h3 class="card__title">Referensi</h3>
-            <ol class="refs__list">
-              <li>Birch, C. P. D., Oom, S. P., &amp; Beecham, J. A. (2007). Rectangular and hexagonal grids used for observation, experiment and simulation in ecology. <i>Ecological Modelling, 206</i>(3&ndash;4), 347&ndash;359.</li>
-              <li>Rosen, S. (1974). Hedonic prices and implicit markets: Product differentiation in pure competition. <i>Journal of Political Economy, 82</i>(1), 34&ndash;55.</li>
-              <li>Tobler, W. R. (1970). A computer movie simulating urban growth in the Detroit region. <i>Economic Geography, 46</i>, 234&ndash;240.</li>
-              <li>Agisoft LLC. <i>Agisoft Metashape User Manual: Professional Edition</i>. agisoft.com.</li>
-              <li>MAPID. (2024, 26 Agustus). <i>[GEODATA] Harga properti di Indonesia</i>. mapid.co.id.</li>
-            </ol>
+            <ol class="refs__list" data-k-list="penutup.referensi"></ol>
           </aside>
         </div>
       </div>
@@ -604,6 +559,7 @@
   <script src="js/config.js"></script>
   <script src="js/api.js"></script>
   <script src="js/identity.js"></script>
+  <script src="js/konten.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

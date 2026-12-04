@@ -1,0 +1,20 @@
+{
+  "name": "geoproperti",
+  "version": "1.1.0",
+  "private": true,
+  "description": "GeoProperti: web peta harga properti + API + halaman admin (lokal: SQLite, online: Vercel + Supabase)",
+  "main": "backend/server.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning backend/server.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch backend/server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test backend/test/*.test.js",
+    "build": "node scripts/vercel-build.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "express": "^5.3.0"
+  }
+}

@@ -1,9 +1,13 @@
 /**
  * Akses data + validasi. Bentuk keluaran sama persis dengan file di frontend/data
  * (lihat docs/API_CONTRACT.md) supaya front end tidak perlu diubah.
+ * Semua fungsi async karena penyimpanannya bisa SQLite (lokal) atau Supabase (online).
  */
-const { db, getSetting, setSetting, tx, DEFAULT_IDENTITAS } = require('./db');
+const { getStore } = require('./store');
+const { DEFAULT_IDENTITAS, ensureSeeded } = require('./seed');
+const { cleanKonten, defaultKonten } = require('./konten');
 
+const db = () => getStore();
 class ValidationError extends Error {
   constructor(msg) { super(msg); this.status = 400; }
 }
@@ -31,15 +35,27 @@ const safeId = (v, prefix) => {
 
 // ======================= IDENTITAS =======================
 const ID_FIELDS = Object.keys(DEFAULT_IDENTITAS);
-function getIdentity() {
-  return { ...DEFAULT_IDENTITAS, ...getSetting('identitas', {}) };
+async function getIdentity() {
+  await ensureSeeded();
+  return { ...DEFAULT_IDENTITAS, ...((await db().getSetting('identitas')) || {}) };
 }
-function updateIdentity(body) {
-  const cur = getIdentity();
+async function updateIdentity(body) {
+  const cur = await getIdentity();
   for (const k of ID_FIELDS) if (k in body) cur[k] = str(body[k]);
   if (cur.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cur.email)) throw new ValidationError('Format email tidak valid.');
-  setSetting('identitas', cur);
+  await db().setSetting('identitas', cur);
   return cur;
+}
+
+// ======================= KONTEN ARTIKEL =======================
+async function getKonten() {
+  await ensureSeeded();
+  return cleanKonten((await db().getSetting('konten')) || defaultKonten());
+}
+async function updateKonten(body) {
+  const k = cleanKonten(body || {});
+  await db().setSetting('konten', k);
+  return k;
 }
 
 // ======================= LISTING =======================
@@ -68,49 +84,47 @@ function cleanListing(b, existingId) {
   return d;
 }
 
-function listListings() {
-  return db.prepare(`SELECT ${LISTING_COLS.join(',')} FROM listings ORDER BY id`).all().map((r) => ({ ...r }));
+async function listListings() {
+  await ensureSeeded();
+  return (await db().list('listings')).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
-function upsertListing(d) {
-  db.prepare(`INSERT INTO listings (${LISTING_COLS.join(',')}, updated_at)
-    VALUES (${LISTING_COLS.map(() => '?').join(',')}, datetime('now'))
-    ON CONFLICT(id) DO UPDATE SET ${LISTING_COLS.slice(1).map((c) => `${c}=excluded.${c}`).join(',')}, updated_at=datetime('now')`)
-    .run(...LISTING_COLS.map((c) => d[c]));
-  return d;
-}
-function createListing(b) {
+async function createListing(b) {
   const d = cleanListing(b);
-  if (db.prepare('SELECT 1 FROM listings WHERE id = ?').get(d.id)) throw new ValidationError(`ID ${d.id} sudah dipakai.`);
-  return upsertListing(d);
+  await ensureSeeded();
+  if (await db().get('listings', d.id)) throw new ValidationError(`ID ${d.id} sudah dipakai.`);
+  return db().upsert('listings', d);
 }
-function updateListing(id, b) {
-  if (!db.prepare('SELECT 1 FROM listings WHERE id = ?').get(id)) return null;
-  return upsertListing(cleanListing(b, id));
+async function updateListing(id, b) {
+  if (!(await db().get('listings', id))) return null;
+  return db().upsert('listings', cleanListing(b, id));
 }
-function deleteListing(id) {
-  return db.prepare('DELETE FROM listings WHERE id = ?').run(id).changes > 0;
+async function deleteListing(id) {
+  return db().remove('listings', id);
 }
 /** Import banyak baris sekaligus. mode: 'append' (tambah/perbarui) | 'replace' (hapus semua dulu) */
-function importListings(rows, mode) {
+async function importListings(rows, mode) {
   const errors = [];
   const clean = [];
   rows.forEach((r, i) => {
     try { clean.push(cleanListing(r)); } catch (e) { errors.push(`Baris ${i + 2}: ${e.message}`); }
   });
   if (errors.length) throw new ValidationError(`Import dibatalkan, ada ${errors.length} baris bermasalah:\n` + errors.slice(0, 15).join('\n'));
-  tx(() => {
-    if (mode === 'replace') db.exec('DELETE FROM listings');
-    clean.forEach(upsertListing);
-  });
-  return clean.length;
+  const ids = new Set();
+  for (const d of clean) {
+    if (ids.has(d.id)) throw new ValidationError(`Import dibatalkan, ID ${d.id} muncul lebih dari sekali di file.`);
+    ids.add(d.id);
+  }
+  await ensureSeeded();
+  return db().importListings(clean, mode === 'replace');
 }
 
 // ======================= GRID =======================
-function getGrid() {
-  return getSetting('grid', { type: 'FeatureCollection', meta: { tahun: [], tipe: TIPE }, features: [] });
+async function getGrid() {
+  await ensureSeeded();
+  return (await db().getSetting('grid')) || { type: 'FeatureCollection', meta: { tahun: [], tipe: TIPE }, features: [] };
 }
 /** Validasi GeoJSON grid: tiap fitur wajib punya properties.harga_m2[tipe][tahun]. */
-function setGrid(gj) {
+async function setGrid(gj) {
   if (!gj || gj.type !== 'FeatureCollection' || !Array.isArray(gj.features) || !gj.features.length) {
     throw new ValidationError('File harus GeoJSON FeatureCollection dan berisi minimal satu fitur.');
   }
@@ -139,23 +153,24 @@ function setGrid(gj) {
     meta: { ...(gj.meta || {}), tahun, tipe: TIPE, diperbarui: new Date().toISOString().slice(0, 10) },
     features: gj.features,
   };
-  setSetting('grid', out);
+  await db().setSetting('grid', out);
   return { jumlah: out.features.length, tahun };
 }
 
 // ======================= MODEL 3D =======================
-const parseJ = (s, d) => { try { return s ? JSON.parse(s) : d; } catch { return d; } };
 function rowToModel(r) {
   return {
     id: r.id, nama: r.nama, file: r.file, poster: r.poster || '', lat: r.lat, lng: r.lng, tipe: r.tipe,
-    deskripsi: r.deskripsi || '', akuisisi: parseJ(r.akuisisi, {}), hotspots: parseJ(r.hotspots, []),
+    deskripsi: r.deskripsi || '', akuisisi: r.akuisisi || {}, hotspots: r.hotspots || [],
   };
 }
-function listModels() {
-  return db.prepare('SELECT * FROM models ORDER BY urutan, id').all().map(rowToModel);
+async function listModels() {
+  await ensureSeeded();
+  return (await db().list('models'))
+    .sort((a, b) => (a.urutan || 0) - (b.urutan || 0) || (a.id < b.id ? -1 : 1)).map(rowToModel);
 }
-function getModel(id) {
-  const r = db.prepare('SELECT * FROM models WHERE id = ?').get(id);
+async function getModel(id) {
+  const r = await db().get('models', id);
   return r ? rowToModel(r) : null;
 }
 function cleanModel(b, existing) {
@@ -188,32 +203,28 @@ function cleanModel(b, existing) {
     urutan: num(b.urutan, 'Urutan') ?? existing?.urutan ?? 0,
   };
 }
-function saveModel(m) {
-  db.prepare(`INSERT INTO models (id,nama,file,poster,lat,lng,tipe,deskripsi,akuisisi,hotspots,urutan,updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
-    ON CONFLICT(id) DO UPDATE SET nama=excluded.nama,file=excluded.file,poster=excluded.poster,lat=excluded.lat,lng=excluded.lng,
-      tipe=excluded.tipe,deskripsi=excluded.deskripsi,akuisisi=excluded.akuisisi,hotspots=excluded.hotspots,urutan=excluded.urutan,updated_at=datetime('now')`)
-    .run(m.id, m.nama, m.file, m.poster, m.lat, m.lng, m.tipe, m.deskripsi, JSON.stringify(m.akuisisi), JSON.stringify(m.hotspots), m.urutan);
-  return getModel(m.id);
+async function saveModel(m) {
+  return rowToModel(await db().upsert('models', m));
 }
-function deleteModel(id) {
-  return db.prepare('DELETE FROM models WHERE id = ?').run(id).changes > 0;
+async function deleteModel(id) {
+  return db().remove('models', id);
 }
 
 // ======================= RASTER (ortomosaik / DEM) =======================
 function rowToRaster(r) {
-  const o = { id: r.id, nama: r.nama, jenis: r.jenis, format: r.format, url: r.url, bounds: parseJ(r.bounds, null), tanggal: r.tanggal };
+  const o = { id: r.id, nama: r.nama, jenis: r.jenis, format: r.format, url: r.url, bounds: r.bounds, tanggal: r.tanggal };
   if (r.tms) o.tms = true;
   if (r.max_zoom != null) o.max_zoom = r.max_zoom;
-  const lg = parseJ(r.legenda, null);
-  if (lg) o.legenda = lg;
+  if (r.legenda) o.legenda = r.legenda;
   return o;
 }
-function listRasters() {
-  return db.prepare("SELECT * FROM rasters ORDER BY CASE jenis WHEN 'ortho' THEN 0 ELSE 1 END, id").all().map(rowToRaster);
+async function listRasters() {
+  await ensureSeeded();
+  return (await db().list('rasters'))
+    .sort((a, b) => (a.jenis === b.jenis ? (a.id < b.id ? -1 : 1) : a.jenis === 'ortho' ? -1 : 1)).map(rowToRaster);
 }
-function getRaster(id) {
-  const r = db.prepare('SELECT * FROM rasters WHERE id = ?').get(id);
+async function getRaster(id) {
+  const r = await db().get('rasters', id);
   return r ? rowToRaster(r) : null;
 }
 function cleanRaster(b, existing) {
@@ -243,25 +254,20 @@ function cleanRaster(b, existing) {
   if (format === 'tiles' && !/\{z\}.*\{x\}.*\{y\}/.test(url)) throw new ValidationError('URL tile harus memuat {z}, {x}, dan {y}.');
   return {
     id: existing?.id || safeId(b.id, jenis.toUpperCase()), nama: str(b.nama, 150) || (jenis === 'ortho' ? 'Ortomosaik' : 'DEM'),
-    jenis, format, url, bounds: [[s, w], [n, e]], tms: b.tms ? 1 : 0,
+    jenis, format, url, bounds: [[s, w], [n, e]], tms: !!b.tms,
     max_zoom: num(b.max_zoom, 'Zoom maksimum', { min: 1, max: 24 }), legenda, tanggal: str(b.tanggal, 30),
   };
 }
-function saveRaster(r) {
-  db.prepare(`INSERT INTO rasters (id,nama,jenis,format,url,bounds,tms,max_zoom,legenda,tanggal,updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,datetime('now'))
-    ON CONFLICT(id) DO UPDATE SET nama=excluded.nama,jenis=excluded.jenis,format=excluded.format,url=excluded.url,bounds=excluded.bounds,
-      tms=excluded.tms,max_zoom=excluded.max_zoom,legenda=excluded.legenda,tanggal=excluded.tanggal,updated_at=datetime('now')`)
-    .run(r.id, r.nama, r.jenis, r.format, r.url, JSON.stringify(r.bounds), r.tms, r.max_zoom, r.legenda ? JSON.stringify(r.legenda) : null, r.tanggal);
-  return getRaster(r.id);
+async function saveRaster(r) {
+  return rowToRaster(await db().upsert('rasters', r));
 }
-function deleteRaster(id) {
-  return db.prepare('DELETE FROM rasters WHERE id = ?').run(id).changes > 0;
+async function deleteRaster(id) {
+  return db().remove('rasters', id);
 }
 
 module.exports = {
   ValidationError, TIPE, LISTING_COLS,
-  getIdentity, updateIdentity,
+  getIdentity, updateIdentity, getKonten, updateKonten,
   listListings, createListing, updateListing, deleteListing, importListings,
   getGrid, setGrid,
   listModels, getModel, cleanModel, saveModel, deleteModel,

@@ -34,6 +34,10 @@ window.DataAPI = (function () {
     async getIdentity() {
       return (await mode()) === 'api' ? getJSON(`${cfg.API_BASE_URL}/identity`) : (cfg.IDENTITAS || {});
     },
+    /** Teks artikel (latar belakang, penjelasan peta, analisis, penutup) */
+    async getKonten() {
+      try { return await load('/konten', 'data/konten.json'); } catch (e) { return getJSON('data/konten.json'); }
+    },
     /** GeoJSON FeatureCollection grid heksagon */
     getGrid: () => load('/grid', 'data/grid.geojson'),
     /** { meta, data: Listing[] } */

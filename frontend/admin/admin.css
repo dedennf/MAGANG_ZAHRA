@@ -158,3 +158,10 @@ label.btn { cursor: pointer; }
 @media (max-width: 520px) {
   .form-grid, .form-grid--3 { grid-template-columns: 1fr; }
 }
+
+/* Konten artikel */
+.konten__sec { grid-column: 1 / -1; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--brand); margin: 1.1rem 0 0; padding-top: .9rem; border-top: 1px solid var(--line, #e5e7eb); }
+.konten__sec:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.konten .f textarea { min-height: 4.5rem; line-height: 1.5; resize: vertical; font: inherit; }
+.konten .f.check { grid-column: 1 / -1; align-self: start; gap: .5rem; }
+.konten__actions { position: sticky; bottom: 0; background: var(--surface); padding-top: .75rem; }
