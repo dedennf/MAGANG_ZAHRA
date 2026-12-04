@@ -30,14 +30,18 @@ function keyProblem(key) {
 /** Terjemahkan error Supabase menjadi pesan yang menunjukkan cara memperbaikinya. */
 function explain(error, what) {
   const msg = String(error.message || error.error || error.code || error);
+  const detail = ` (Detail saat ${what}: ${msg})`;
   if (/invalid api key|invalid jwt|jwt|apikey|unauthorized|signature/i.test(msg)) {
-    return 'Kunci Supabase ditolak. Pastikan SUPABASE_SERVICE_ROLE_KEY berisi kunci service_role atau secret (bukan anon/publishable) dari proyek yang sama dengan SUPABASE_URL.';
+    return 'Kunci Supabase ditolak. Pastikan SUPABASE_SERVICE_ROLE_KEY berisi kunci service_role atau secret (bukan anon/publishable) dari proyek yang sama dengan SUPABASE_URL.' + detail;
   }
   if (/fetch failed|enotfound|getaddrinfo|econnrefused|network/i.test(msg)) {
-    return 'Server tidak bisa menghubungi SUPABASE_URL. Isi dengan Project URL, bentuknya https://xxxx.supabase.co (tanpa /rest/v1 dan bukan alamat dashboard).';
+    return 'Server tidak bisa menghubungi SUPABASE_URL. Isi dengan Project URL, bentuknya https://xxxx.supabase.co (tanpa /rest/v1 dan bukan alamat dashboard).' + detail;
+  }
+  if (/permission denied for (table|schema|function)/i.test(msg)) {
+    return 'Tabel belum memberi hak akses ke server. Jalankan ulang seluruh isi supabase/schema.sql versi terbaru di SQL Editor Supabase.' + detail;
   }
   if (/row-level security|row level security|permission denied/i.test(msg)) {
-    return 'Akses ditolak oleh Supabase. Biasanya karena SUPABASE_SERVICE_ROLE_KEY diisi kunci anon/publishable. Pakai kunci service_role atau secret.';
+    return 'Akses ditolak oleh Supabase. Pastikan SUPABASE_SERVICE_ROLE_KEY berisi kunci service_role atau secret, bukan anon/publishable.' + detail;
   }
   return `Supabase (${what}): ${msg}`;
 }
