@@ -14,8 +14,46 @@ class ConfigError extends Error {
   constructor(msg) { super(msg); this.status = 503; this.expose = true; }
 }
 
+/** Kunci publik (anon/publishable) tidak bisa dipakai server: RLS menolak semua akses. */
+function keyProblem(key) {
+  if (/^sb_publishable_/.test(key)) return 'publishable';
+  const parts = String(key).split('.');
+  if (parts.length === 3) {
+    try {
+      const role = JSON.parse(Buffer.from(parts[1], 'base64url').toString()).role;
+      if (role && role !== 'service_role') return role;
+    } catch { /* bukan JWT, biarkan Supabase yang menilai */ }
+  }
+  return null;
+}
+
+/** Terjemahkan error Supabase menjadi pesan yang menunjukkan cara memperbaikinya. */
+function explain(error, what) {
+  const msg = String(error.message || error.error || error.code || error);
+  if (/invalid api key|invalid jwt|jwt|apikey|unauthorized|signature/i.test(msg)) {
+    return 'Kunci Supabase ditolak. Pastikan SUPABASE_SERVICE_ROLE_KEY berisi kunci service_role atau secret (bukan anon/publishable) dari proyek yang sama dengan SUPABASE_URL.';
+  }
+  if (/fetch failed|enotfound|getaddrinfo|econnrefused|network/i.test(msg)) {
+    return 'Server tidak bisa menghubungi SUPABASE_URL. Isi dengan Project URL, bentuknya https://xxxx.supabase.co (tanpa /rest/v1 dan bukan alamat dashboard).';
+  }
+  if (/row-level security|row level security|permission denied/i.test(msg)) {
+    return 'Akses ditolak oleh Supabase. Biasanya karena SUPABASE_SERVICE_ROLE_KEY diisi kunci anon/publishable. Pakai kunci service_role atau secret.';
+  }
+  return `Supabase (${what}): ${msg}`;
+}
+
 function createSupabaseStore({ url, key, bucket, client }) {
-  const sb = client || createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  if (!client) {
+    if (/supabase\.com\/dashboard/i.test(url) || !/^https?:\/\/[^/]+$/i.test(url)) {
+      throw new ConfigError('SUPABASE_URL tidak valid. Isi dengan Project URL dari Project Settings > Data API, bentuknya https://xxxx.supabase.co');
+    }
+    const kp = keyProblem(key);
+    if (kp) throw new ConfigError(`SUPABASE_SERVICE_ROLE_KEY berisi kunci ${kp}. Ganti dengan kunci service_role (tab Legacy API Keys) atau secret key (sb_secret_...).`);
+  }
+  let sb = client;
+  if (!sb) {
+    try { sb = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }); } catch (e) { throw new ConfigError(`Konfigurasi Supabase tidak valid: ${e.message}`); }
+  }
   const PAGE = 1000; // batas baris per permintaan PostgREST di Supabase
 
   const fail = (error, what) => {
@@ -23,8 +61,10 @@ function createSupabaseStore({ url, key, bucket, client }) {
     if (error.code === 'PGRST205' || error.code === '42P01' || /does not exist|schema cache/i.test(error.message || '')) {
       throw new ConfigError('Tabel database belum dibuat. Jalankan file supabase/schema.sql di SQL Editor Supabase.');
     }
-    const e = new Error(`Supabase (${what}): ${error.message || error.code}`);
+    console.error(`[GeoProperti] Supabase gagal saat ${what}:`, error);
+    const e = new Error(explain(error, what));
     e.status = 500;
+    e.expose = true; // pesan Supabase tidak memuat kunci, aman ditampilkan ke admin
     throw e;
   };
   const pick = (table, row) => Object.fromEntries(COLS[table].map((c) => [c, row[c] === undefined ? null : row[c]]));
@@ -139,4 +179,4 @@ function createSupabaseStore({ url, key, bucket, client }) {
   };
 }
 
-module.exports = { createSupabaseStore, ConfigError };
+module.exports = { createSupabaseStore, ConfigError, keyProblem, explain };

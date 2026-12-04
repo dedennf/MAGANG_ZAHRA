@@ -1,6 +1,7 @@
 /**
- * Langkah build di Vercel. Front end tidak perlu di-build (file statis di folder frontend),
- * jadi skrip ini hanya memeriksa konfigurasi dan memberi peringatan yang jelas di log build.
+ * Langkah build di Vercel. Front end tidak perlu di-compile, jadi skrip ini:
+ *   1. memeriksa file wajib dan konfigurasi (peringatan jelas di log build)
+ *   2. menyalin folder frontend ke folder output "public" yang disajikan Vercel
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -21,4 +22,8 @@ if (!env.SUPABASE_URL || !(env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_
 if (!env.ADMIN_PASSWORD) {
   console.warn('[GeoProperti] ADMIN_PASSWORD belum diisi. Isi sebelum login admin pertama kali.');
 }
-console.log('[GeoProperti] Build selesai. Front end disajikan dari folder frontend.');
+const out = path.join(root, 'public');
+fs.rmSync(out, { recursive: true, force: true });
+fs.cpSync(path.join(root, 'frontend'), out, { recursive: true });
+const n = fs.readdirSync(out, { recursive: true }).length;
+console.log(`[GeoProperti] Build selesai. ${n} file front end disalin ke folder public.`);

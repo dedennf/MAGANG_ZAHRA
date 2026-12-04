@@ -16,8 +16,8 @@ if (fs.existsSync(envFile)) {
 const env = process.env;
 module.exports = {
   ON_VERCEL: !!env.VERCEL,
-  SUPABASE_URL: (env.SUPABASE_URL || '').replace(/\/+$/, ''),
+  SUPABASE_URL: (env.SUPABASE_URL || '').trim().replace(/\/+$/, '').replace(/\/rest\/v1$/, '').replace(/\/+$/, ''),
   // kunci rahasia server: "service_role" (format lama) atau "secret key" sb_secret_... (format baru)
-  SUPABASE_KEY: env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY || '',
+  SUPABASE_KEY: (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY || '').trim(),
   SUPABASE_BUCKET: env.SUPABASE_BUCKET || 'geoproperti',
 };

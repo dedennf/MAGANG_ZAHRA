@@ -8,7 +8,10 @@ const META = { sumber: 'Database GeoProperti' };
 
 // health ikut memeriksa penyimpanan: bila database belum siap, front end otomatis memakai data statis
 r.get('/health', async (req, res) => {
-  try { await ensureSeeded(); res.json({ ok: true }); } catch (e) { res.status(503).json({ ok: false, error: e.expose ? e.message : 'Penyimpanan belum siap.' }); }
+  try { await ensureSeeded(); res.json({ ok: true }); } catch (e) {
+    if (!e.expose) console.error('[GeoProperti] Penyimpanan belum siap:', e);
+    res.status(503).json({ ok: false, error: e.expose ? e.message : `Penyimpanan belum siap: ${e.message}` });
+  }
 });
 r.get('/identity', async (req, res) => res.json(await repo.getIdentity()));
 r.get('/konten', async (req, res) => res.json(await repo.getKonten()));
