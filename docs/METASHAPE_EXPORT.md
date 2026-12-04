@@ -57,4 +57,5 @@ DEM mentah berisi angka elevasi, jadi harus diberi warna dulu agar bisa ditampil
 
 ## Catatan
 - Semua file contoh (`models/rumah-contoh.glb`, `rasters/*-contoh.png`) adalah placeholder dan boleh dihapus.
-- Pada tahap back end, file-file ini akan diunggah lewat halaman admin dan disajikan dari `/api/models` dan `/api/rasters`.
+- File-file ini diunggah lewat halaman admin (menu Model 3D dan Foto udara) lalu disajikan dari `/api/models` dan `/api/rasters`.
+- Versi online memakai Supabase Storage. Paket gratisnya membatasi 50 MB per file, jadi kecilkan model (Decimate Mesh, tekstur 4096 px atau 2048 px) dan foto udara bila melebihi batas itu.

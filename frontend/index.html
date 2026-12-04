@@ -33,9 +33,10 @@
         <span></span><span></span><span></span>
       </button>
       <nav id="nav-menu" class="nav__menu" aria-label="Navigasi utama">
+        <a href="#latar">Latar</a>
         <a href="#peta">Peta</a>
         <a href="#model3d">Model 3D</a>
-        <a href="#insight">Insight</a>
+        <a href="#insight">Analisis</a>
         <a href="#tren">Tren</a>
         <a href="#data">Data</a>
         <a href="#metodologi">Metodologi</a>
@@ -105,11 +106,41 @@
       </div>
     </section>
 
+
+    <!-- ============ LATAR ============ -->
+    <section class="section" id="latar">
+      <div class="container">
+        <header class="shead reveal">
+          <span class="shead__num" aria-hidden="true">01</span>
+          <div>
+            <p class="kicker">Latar belakang</p>
+            <h2>Kenapa harga properti perlu dipetakan</h2>
+            <p class="shead__lead" data-k="latar.lead"></p>
+          </div>
+        </header>
+
+        <div class="article reveal">
+          <div class="prose">
+            <p class="draft-note" role="note"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25Zm17.7-10.2a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z"/></svg> Teks dan angka di bagian ini masih contoh, menunggu finalisasi.</p>
+            <div data-k-paras="latar.paragraf"></div>
+          </div>
+
+          <aside class="card card--soft attrs">
+            <h3 class="card__title">Isi data per properti</h3>
+            <ul class="attrs__list" data-k-list="latar.data_properti"></ul>
+          </aside>
+        </div>
+
+        <h3 class="subhead reveal">Siapa yang terbantu</h3>
+        <div class="uses" data-k-list="latar.manfaat"></div>
+      </div>
+    </section>
+
     <!-- ============ PETA ============ -->
     <section class="section section--map" id="peta">
       <div class="container">
         <header class="shead reveal">
-          <span class="shead__num" aria-hidden="true">01</span>
+          <span class="shead__num" aria-hidden="true">02</span>
           <div>
             <p class="kicker">Peta interaktif</p>
             <h2>Di mana harga paling tinggi</h2>
@@ -173,6 +204,37 @@
             <div class="legend" id="legend" aria-label="Legenda"></div>
           </div>
         </div>
+
+        <div class="howto">
+          <h3 class="subhead reveal">Cara membaca tiap lapisan peta</h3>
+          <div class="howto__grid">
+            <article class="howto__item reveal">
+              <span class="howto__swatch howto__swatch--grid" aria-hidden="true"></span>
+              <h4>Grid harga heksagon</h4>
+              <p data-k="peta.lapisan.grid.isi"></p>
+              <p class="howto__why" data-k="peta.lapisan.grid.catatan"></p>
+              <button class="btn btn--ghost btn--sm" type="button" data-peta="grid">Tampilkan di peta</button>
+            </article>
+            <article class="howto__item reveal">
+              <span class="howto__swatch howto__swatch--dots" aria-hidden="true"></span>
+              <h4>Titik listing</h4>
+              <p data-k="peta.lapisan.listing.isi"></p>
+              <button class="btn btn--ghost btn--sm" type="button" data-peta="listing">Tampilkan di peta</button>
+            </article>
+            <article class="howto__item reveal">
+              <span class="howto__swatch howto__swatch--ortho" aria-hidden="true"></span>
+              <h4>Ortomosaik</h4>
+              <p data-k="peta.lapisan.ortho.isi"></p>
+              <button class="btn btn--ghost btn--sm" type="button" data-peta="ortho">Tampilkan di peta</button>
+            </article>
+            <article class="howto__item reveal">
+              <span class="howto__swatch howto__swatch--dem" aria-hidden="true"></span>
+              <h4>DEM atau elevasi</h4>
+              <p data-k="peta.lapisan.dem.isi"></p>
+              <button class="btn btn--ghost btn--sm" type="button" data-peta="dem">Tampilkan di peta</button>
+            </article>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -180,7 +242,7 @@
     <section class="section section--dark" id="model3d">
       <div class="container">
         <header class="shead shead--light reveal">
-          <span class="shead__num" aria-hidden="true">02</span>
+          <span class="shead__num" aria-hidden="true">03</span>
           <div>
             <p class="kicker">Fotogrametri &middot; Agisoft Metashape</p>
             <h2>Model 3D rumah contoh</h2>
@@ -240,13 +302,17 @@
     <section class="section" id="insight">
       <div class="container">
         <header class="shead reveal">
-          <span class="shead__num" aria-hidden="true">03</span>
+          <span class="shead__num" aria-hidden="true">04</span>
           <div>
-            <p class="kicker">Insight per zona</p>
-            <h2>Seberapa jauh selisih antarzona</h2>
-            <p class="shead__lead">Rata-rata harga per m&sup2; tiap zona, mengikuti jenis properti dan tahun yang dipilih di peta.</p>
+            <p class="kicker">Analisis</p>
+            <h2>Apa yang terbaca dari peta</h2>
+            <p class="shead__lead" data-k="analisis.lead"></p>
           </div>
         </header>
+        <p class="draft-note reveal" role="note"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25Zm17.7-10.2a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z"/></svg> Teks dan angka di bagian ini masih contoh, menunggu finalisasi.</p>
+
+        <h3 class="subhead subhead--num reveal"><span>A</span>Harga dan zona</h3>
+        <div class="prose prose--wide reveal" data-k-paras="analisis.zona.paragraf"></div>
         <div class="grid-2">
           <figure class="card reveal">
             <figcaption class="card__title">Rata-rata harga per zona</figcaption>
@@ -257,6 +323,38 @@
             <ul class="insights" id="insight-list"></ul>
           </div>
         </div>
+
+        <div class="subsec">
+          <h3 class="subhead subhead--num reveal"><span>B</span>Harga dan akses transportasi</h3>
+          <div class="article article--flip reveal">
+            <div class="prose">
+              <div data-k-paras="analisis.akses.paragraf"></div>
+              <button class="btn btn--ghost btn--sm" type="button" data-peta="listing">Lihat sebaran titik listing</button>
+            </div>
+            <figure class="card compare">
+              <figcaption class="card__title"><span data-k="analisis.akses.grafik_judul"></span> <span class="tag-contoh">contoh</span></figcaption>
+              <ul class="compare__list" data-k-list="analisis.akses.baris"></ul>
+              <p class="compare__note" data-k="analisis.akses.catatan"></p>
+            </figure>
+          </div>
+        </div>
+
+        <div class="subsec">
+          <h3 class="subhead subhead--num reveal"><span>C</span>Harga dan kondisi permukaan lahan</h3>
+          <div class="article reveal">
+            <div class="prose">
+              <div data-k-paras="analisis.lahan.paragraf"></div>
+              <div class="btn-row">
+                <button class="btn btn--ghost btn--sm" type="button" data-peta="dem">Tampilkan DEM</button>
+                <button class="btn btn--ghost btn--sm" type="button" data-peta="ortho">Tampilkan ortomosaik</button>
+              </div>
+            </div>
+            <figure class="card compare">
+              <figcaption class="card__title"><span data-k="analisis.lahan.ringkasan_judul"></span> <span class="tag-contoh">contoh</span></figcaption>
+              <dl class="facts" data-k-list="analisis.lahan.ringkasan"></dl>
+            </figure>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -264,7 +362,7 @@
     <section class="section section--alt" id="tren">
       <div class="container">
         <header class="shead reveal">
-          <span class="shead__num" aria-hidden="true">04</span>
+          <span class="shead__num" aria-hidden="true">05</span>
           <div>
             <p class="kicker">Tren harga</p>
             <h2>Pergerakan harga 2021&ndash;2025</h2>
@@ -281,7 +379,7 @@
     <section class="section" id="data">
       <div class="container">
         <header class="shead reveal">
-          <span class="shead__num" aria-hidden="true">05</span>
+          <span class="shead__num" aria-hidden="true">06</span>
           <div>
             <p class="kicker">Data listing</p>
             <h2>Semua titik data</h2>
@@ -340,7 +438,7 @@
     <section class="section section--alt" id="metodologi">
       <div class="container">
         <header class="shead reveal">
-          <span class="shead__num" aria-hidden="true">06</span>
+          <span class="shead__num" aria-hidden="true">07</span>
           <div>
             <p class="kicker">Metodologi</p>
             <h2>Dari data mentah ke peta</h2>
@@ -367,11 +465,34 @@
       </div>
     </section>
 
+    <!-- ============ PENUTUP ============ -->
+    <section class="section" id="penutup">
+      <div class="container">
+        <header class="shead reveal">
+          <span class="shead__num" aria-hidden="true">08</span>
+          <div>
+            <p class="kicker">Penutup</p>
+            <h2>Ringkasan dan langkah berikutnya</h2>
+          </div>
+        </header>
+        <div class="article reveal">
+          <div class="prose">
+            <p class="draft-note" role="note"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25Zm17.7-10.2a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z"/></svg> Teks dan angka di bagian ini masih contoh, menunggu finalisasi.</p>
+            <div data-k-paras="penutup.paragraf"></div>
+          </div>
+          <aside class="card card--soft refs">
+            <h3 class="card__title">Referensi</h3>
+            <ol class="refs__list" data-k-list="penutup.referensi"></ol>
+          </aside>
+        </div>
+      </div>
+    </section>
+
     <!-- ============ TENTANG PEMBUAT ============ -->
     <section class="section" id="tentang">
       <div class="container">
         <header class="shead reveal">
-          <span class="shead__num" aria-hidden="true">07</span>
+          <span class="shead__num" aria-hidden="true">09</span>
           <div>
             <p class="kicker">Tentang pembuat</p>
             <h2>Disusun sebagai luaran magang</h2>
@@ -417,7 +538,9 @@
         </div>
       </div>
       <nav class="footer__nav" aria-label="Navigasi bawah">
+        <a href="#latar">Latar</a>
         <a href="#peta">Peta</a>
+        <a href="#insight">Analisis</a>
         <a href="#model3d">Model 3D</a>
         <a href="#data">Data</a>
         <a href="#metodologi">Metodologi</a>
@@ -436,6 +559,7 @@
   <script src="js/config.js"></script>
   <script src="js/api.js"></script>
   <script src="js/identity.js"></script>
+  <script src="js/konten.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

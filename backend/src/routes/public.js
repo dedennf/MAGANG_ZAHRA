@@ -1,15 +1,20 @@
 /** API publik (dibaca front end). Bentuk respons = docs/API_CONTRACT.md */
 const express = require('express');
 const repo = require('../repo');
+const { ensureSeeded } = require('../seed');
 
 const r = express.Router();
 const META = { sumber: 'Database GeoProperti' };
 
-r.get('/health', (req, res) => res.json({ ok: true }));
-r.get('/identity', (req, res) => res.json(repo.getIdentity()));
-r.get('/grid', (req, res) => res.json(repo.getGrid()));
-r.get('/listings', (req, res) => res.json({ meta: META, data: repo.listListings() }));
-r.get('/models', (req, res) => res.json({ meta: META, data: repo.listModels() }));
-r.get('/rasters', (req, res) => res.json({ meta: META, data: repo.listRasters() }));
+// health ikut memeriksa penyimpanan: bila database belum siap, front end otomatis memakai data statis
+r.get('/health', async (req, res) => {
+  try { await ensureSeeded(); res.json({ ok: true }); } catch (e) { res.status(503).json({ ok: false, error: e.expose ? e.message : 'Penyimpanan belum siap.' }); }
+});
+r.get('/identity', async (req, res) => res.json(await repo.getIdentity()));
+r.get('/konten', async (req, res) => res.json(await repo.getKonten()));
+r.get('/grid', async (req, res) => res.json(await repo.getGrid()));
+r.get('/listings', async (req, res) => res.json({ meta: META, data: await repo.listListings() }));
+r.get('/models', async (req, res) => res.json({ meta: META, data: await repo.listModels() }));
+r.get('/rasters', async (req, res) => res.json({ meta: META, data: await repo.listRasters() }));
 
 module.exports = r;

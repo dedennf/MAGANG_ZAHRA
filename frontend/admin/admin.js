@@ -15,35 +15,42 @@
   const fmtJt = (v) => v == null ? '-' : 'Rp ' + (v / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt';
 
   // ---------------- API ----------------
-  async function api(method, url, body, { onProgress } = {}) {
-    const isForm = body instanceof FormData;
-    if (isForm && onProgress) return xhrUpload(method, url, body, onProgress);
+  async function api(method, url, body) {
     const res = await fetch('/api/admin' + url, {
       method,
       credentials: 'same-origin',
-      headers: { 'X-Requested-With': 'fetch', ...(body && !isForm ? { 'Content-Type': 'application/json' } : {}) },
-      body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
+      headers: { 'X-Requested-With': 'fetch', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
     });
     const data = (res.headers.get('content-type') || '').includes('json') ? await res.json() : null;
     if (res.status === 401 && url !== '/login' && url !== '/me') { showLogin(); throw new Error('Sesi berakhir, silakan login lagi.'); }
     if (!res.ok) throw new Error(data?.error || `Gagal (${res.status})`);
     return data;
   }
-  // Unggahan besar (model .glb, ortomosaik) pakai XHR agar progres terlihat
-  function xhrUpload(method, url, form, onProgress) {
-    return new Promise((resolve, reject) => {
+  /**
+   * Unggah file dua langkah: minta izin ke server (dapat URL tujuan), lalu kirim file
+   * langsung ke penyimpanan (Supabase Storage saat online, API lokal saat di laptop).
+   * Hasil: { path, url } untuk dikirim saat menyimpan data.
+   */
+  async function uploadFile(file, kind, onProgress) {
+    const t = await api('POST', '/uploads', { kind, name: file.name, size: file.size, type: file.type });
+    await new Promise((resolve, reject) => {
       const x = new XMLHttpRequest();
-      x.open(method, '/api/admin' + url);
-      x.setRequestHeader('X-Requested-With', 'fetch');
-      x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+      x.open(t.upload.method || 'PUT', t.upload.url);
+      x.withCredentials = !!t.upload.sameOrigin;
+      Object.entries(t.upload.headers || {}).forEach(([k, v]) => x.setRequestHeader(k, v));
+      if (onProgress) x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
       x.onload = () => {
+        if (x.status >= 200 && x.status < 300) return resolve();
         let d = null; try { d = JSON.parse(x.responseText); } catch { /* kosong */ }
-        if (x.status === 401) { showLogin(); return reject(new Error('Sesi berakhir, silakan login lagi.')); }
-        x.status >= 200 && x.status < 300 ? resolve(d) : reject(new Error(d?.error || `Gagal (${x.status})`));
+        if (x.status === 401) showLogin();
+        const why = d?.error || d?.message || `status ${x.status}`;
+        reject(new Error(/exceeded|too large|maximum allowed size/i.test(why) ? 'File terlalu besar untuk penyimpanan online (batas paket gratis Supabase 50 MB per file).' : `Gagal mengunggah: ${why}`));
       };
       x.onerror = () => reject(new Error('Koneksi terputus saat mengunggah.'));
-      x.send(form);
+      x.send(file);
     });
+    return t;
   }
 
   function toast(msg, type = 'ok') {
@@ -148,9 +155,9 @@
   });
   $$('[data-upload]').forEach((inp) => inp.addEventListener('change', async () => {
     const file = inp.files[0]; if (!file) return;
-    const fd = new FormData(); fd.append('file', file);
     try {
-      const id = await api('POST', `/identity/${inp.dataset.upload}`, fd);
+      const t = await uploadFile(file, 'logo');
+      const id = await api('POST', `/identity/${inp.dataset.upload}`, { url: t.url });
       setPreview(inp.dataset.upload, id[inp.dataset.upload]);
       if (inp.dataset.upload === 'logo_kampus') $('#side-logo').src = abs(id.logo_kampus);
       toast('Gambar diperbarui.');
@@ -255,10 +262,13 @@
   formI.addEventListener('submit', async (e) => {
     if (e.submitter?.value !== 'go') return;
     e.preventDefault();
-    const fd = new FormData(formI);
-    if (fd.get('mode') === 'replace' && !confirm('Semua listing lama akan dihapus dan diganti isi file ini. Lanjutkan?')) return;
+    const mode = formI.mode.value;
+    const file = formI.file.files[0];
+    if (!file) { $('#import-error').textContent = 'Pilih file CSV dulu.'; return; }
+    if (mode === 'replace' && !confirm('Semua listing lama akan dihapus dan diganti isi file ini. Lanjutkan?')) return;
     try {
-      const r = await api('POST', '/listings/import', fd);
+      const t = await uploadFile(file, 'csv');
+      const r = await api('POST', '/listings/import', { path: t.path, mode });
       dlgI.close(); toast(`${r.jumlah} baris berhasil diimport.`); loadListings();
     } catch (err) { $('#import-error').textContent = err.message; }
   });
@@ -285,7 +295,10 @@
     e.preventDefault();
     if (!confirm('Grid lama akan diganti seluruhnya. Lanjutkan?')) return;
     try {
-      const r = await api('PUT', '/grid', new FormData(e.target));
+      const file = e.target.file.files[0];
+      if (!file) throw new Error('Pilih file GeoJSON dulu.');
+      const t = await uploadFile(file, 'geojson');
+      const r = await api('PUT', '/grid', { path: t.path });
       toast(`Grid diganti: ${r.jumlah} sel, tahun ${r.tahun.join(', ')}.`); e.target.reset(); loadGrid();
     } catch (err) { fail()(err); }
   });
@@ -415,14 +428,14 @@
       akuisisi: Object.fromEntries(['tanggal', 'wahana', 'jumlah_foto', 'gsd_cm', 'jumlah_face', 'software'].map((k) => [k, num(f['ak_' + k].value)])),
       hotspots: mdl.hotspots,
     };
-    const fd = new FormData();
-    fd.append('data', JSON.stringify(data));
-    if (f.file.files[0]) fd.append('file', f.file.files[0]);
-    if (f.poster.files[0]) fd.append('poster', f.poster.files[0]);
     const bar = $('#model-progress'); bar.hidden = false;
+    const prog = (p) => { $('span', bar).style.width = p * 100 + '%'; };
     try {
+      const cur = mdl.all.find((m) => m.id === mdl.editing);
+      data.file = f.file.files[0] ? (await uploadFile(f.file.files[0], 'model', prog)).url : cur?.file;
+      data.poster = f.poster.files[0] ? (await uploadFile(f.poster.files[0], 'poster')).url : (cur?.poster || null);
       const url = mdl.editing ? `/models/${encodeURIComponent(mdl.editing)}` : '/models';
-      const saved = await api(mdl.editing ? 'PUT' : 'POST', url, fd, { onProgress: (p) => { $('span', bar).style.width = p * 100 + '%'; } });
+      const saved = await api(mdl.editing ? 'PUT' : 'POST', url, data);
       toast('Model disimpan.');
       await loadModels();
       openModel(saved);
@@ -538,13 +551,13 @@
       bounds: [[num(f.s.value), num(f.w.value)], [num(f.n.value), num(f.e.value)]],
       legenda: { min: num(f.lg_min.value), max: num(f.lg_max.value), satuan: f.lg_satuan.value },
     };
-    const fd = new FormData();
-    fd.append('data', JSON.stringify(data));
-    if (f.format.value === 'image' && f.file.files[0]) fd.append('file', f.file.files[0]);
     const bar = $('#raster-progress'); bar.hidden = false;
     try {
+      if (f.format.value === 'image' && f.file.files[0]) {
+        data.file_url = (await uploadFile(f.file.files[0], 'raster', (p) => { $('span', bar).style.width = p * 100 + '%'; })).url;
+      }
       const url = rs.editing ? `/rasters/${encodeURIComponent(rs.editing)}` : '/rasters';
-      const saved = await api(rs.editing ? 'PUT' : 'POST', url, fd, { onProgress: (p) => { $('span', bar).style.width = p * 100 + '%'; } });
+      const saved = await api(rs.editing ? 'PUT' : 'POST', url, data);
       toast('Lapisan disimpan.');
       await loadRasters();
       openRaster(saved);
@@ -557,6 +570,84 @@
   });
 
   $$('[data-close-editor]').forEach((b) => b.addEventListener('click', () => { b.closest('form').hidden = true; setPicking(false); setDrawing(false); }));
+
+  // =======================================================
+  // KONTEN ARTIKEL
+  // =======================================================
+  /** Bidang yang bisa diedit. type: check | line | text | paras | rows | lines */
+  const KF = [
+    { sec: 'Status' },
+    { k: 'draft', type: 'check', label: 'Tampilkan label "teks contoh, menunggu finalisasi" di web' },
+    { sec: '01 Latar belakang' },
+    { k: 'latar.lead', type: 'text', label: 'Kalimat pembuka di bawah judul' },
+    { k: 'latar.paragraf', type: 'paras', label: 'Paragraf', rows: 12 },
+    { k: 'latar.data_properti', type: 'rows', cols: ['label', 'isi'], label: 'Kotak "Isi data per properti"', hint: 'Satu baris satu item. Format: Label | Isi' },
+    { k: 'latar.manfaat', type: 'rows', cols: ['judul', 'isi'], label: 'Kartu "Siapa yang terbantu"', hint: 'Format: Judul | Penjelasan' },
+    { sec: '02 Cara membaca tiap lapisan peta' },
+    { k: 'peta.lapisan.grid.isi', type: 'text', label: 'Grid harga heksagon' },
+    { k: 'peta.lapisan.grid.catatan', type: 'text', label: 'Catatan kecil di bawah penjelasan grid' },
+    { k: 'peta.lapisan.listing.isi', type: 'text', label: 'Titik listing' },
+    { k: 'peta.lapisan.ortho.isi', type: 'text', label: 'Ortomosaik' },
+    { k: 'peta.lapisan.dem.isi', type: 'text', label: 'DEM atau elevasi' },
+    { sec: '04 Analisis' },
+    { k: 'analisis.lead', type: 'text', label: 'Kalimat pembuka di bawah judul' },
+    { k: 'analisis.zona.paragraf', type: 'paras', label: 'A. Harga dan zona' },
+    { k: 'analisis.akses.paragraf', type: 'paras', label: 'B. Harga dan akses transportasi', rows: 9 },
+    { k: 'analisis.akses.grafik_judul', type: 'line', label: 'B. Judul grafik batang' },
+    { k: 'analisis.akses.baris', type: 'rows', cols: ['label', 'nilai', 'persen'], label: 'B. Baris grafik', hint: 'Format: Label | Nilai yang ditulis | Panjang batang 0 sampai 100' },
+    { k: 'analisis.akses.catatan', type: 'text', label: 'B. Catatan di bawah grafik' },
+    { k: 'analisis.lahan.paragraf', type: 'paras', label: 'C. Harga dan kondisi permukaan lahan', rows: 9 },
+    { k: 'analisis.lahan.ringkasan_judul', type: 'line', label: 'C. Judul kotak ringkasan' },
+    { k: 'analisis.lahan.ringkasan', type: 'rows', cols: ['label', 'nilai'], label: 'C. Isi kotak ringkasan', hint: 'Format: Label | Nilai' },
+    { sec: '08 Penutup' },
+    { k: 'penutup.paragraf', type: 'paras', label: 'Paragraf penutup', rows: 9 },
+    { k: 'penutup.referensi', type: 'lines', label: 'Referensi', rows: 8, hint: 'Satu referensi per baris. Tulis *teks* untuk huruf miring.' },
+  ];
+  const getP = (o, path) => path.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
+  const setP = (o, path, v) => { const ks = path.split('.'); const last = ks.pop(); ks.reduce((a, k) => (a[k] ??= {}), o)[last] = v; };
+  const toText = (f, v) => {
+    if (f.type === 'paras') return (v || []).join('\n\n');
+    if (f.type === 'lines') return (v || []).join('\n');
+    if (f.type === 'rows') return (v || []).map((r) => f.cols.map((c) => r[c] ?? '').join(' | ')).join('\n');
+    return v ?? '';
+  };
+  const fromText = (f, t) => {
+    if (f.type === 'paras') return t.split(/\n\s*\n/).map((x) => x.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
+    if (f.type === 'lines') return t.split('\n').map((x) => x.trim()).filter(Boolean);
+    if (f.type === 'rows') {
+      return t.split('\n').map((x) => x.trim()).filter(Boolean).map((line) => {
+        const parts = line.split('|').map((x) => x.trim());
+        return Object.fromEntries(f.cols.map((c, i) => [c, c === 'persen' ? Number(String(parts[i] || '0').replace(',', '.')) || 0 : (parts[i] || '')]));
+      });
+    }
+    return t.trim();
+  };
+
+  const formK = $('#form-konten');
+  function renderKontenForm(k) {
+    $('#konten-fields').innerHTML = KF.map((f, i) => {
+      if (f.sec) return `<h2 class="konten__sec">${esc(f.sec)}</h2>`;
+      const v = getP(k, f.k);
+      if (f.type === 'check') return `<label class="f check"><input type="checkbox" data-kf="${i}" ${v ? 'checked' : ''} /> ${esc(f.label)}</label>`;
+      const hint = f.hint ? `<small class="muted">${esc(f.hint)}</small>` : (f.type === 'paras' ? '<small class="muted">Pisahkan paragraf dengan satu baris kosong. **tebal**, *miring*</small>' : '');
+      const field = f.type === 'line'
+        ? `<input data-kf="${i}" value="${esc(v)}" maxlength="300" />`
+        : `<textarea data-kf="${i}" rows="${f.rows || (f.type === 'text' ? 3 : 6)}">${esc(toText(f, v))}</textarea>`;
+      return `<label class="f f--wide"><span>${esc(f.label)}</span>${field}${hint}</label>`;
+    }).join('');
+  }
+  async function loadKonten() { renderKontenForm(await api('GET', '/konten')); }
+  loaders.konten = () => loadKonten().catch(fail());
+  formK.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const out = {};
+    $$('[data-kf]', formK).forEach((el) => {
+      const f = KF[el.dataset.kf];
+      setP(out, f.k, f.type === 'check' ? el.checked : fromText(f, el.value));
+    });
+    try { renderKontenForm(await api('PUT', '/konten', out)); toast('Teks artikel disimpan.'); } catch (err) { fail()(err); }
+  });
+  $('#btn-konten-reset').addEventListener('click', () => { if (confirm('Batalkan perubahan yang belum disimpan?')) loadKonten().catch(fail()); });
 
   // =======================================================
   // AKUN
@@ -572,8 +663,13 @@
   // MULAI
   // =======================================================
   (async function start() {
-    const health = await fetch('/api/health', { cache: 'no-store' }).then((r) => r.ok).catch(() => false);
-    if (!health) { $('#view-nobackend').hidden = false; return; }
+    const h = await fetch('/api/health', { cache: 'no-store' })
+      .then(async (r) => ({ ok: r.ok, data: await r.json().catch(() => null) })).catch(() => ({ ok: false, data: null }));
+    if (!h.ok) {
+      if (h.data?.error) $('#nobackend-reason').textContent = h.data.error;
+      $('#view-nobackend').hidden = false;
+      return;
+    }
     try { const me = await api('GET', '/me'); showApp(me.user); } catch { showLogin(); }
   })();
 })();
