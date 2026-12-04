@@ -35,7 +35,7 @@ Bucket Storage `geoproperti` (publik) dibuat otomatis oleh server saat pertama k
 
 **2. Atur proyek Vercel**
 - **Settings > Build and Deployment > Root Directory**: kosongkan (akar repo), bukan `frontend`.
-  Framework Preset: *Other*. Build command dan output sudah diatur `vercel.json`.
+  Framework Preset: *Other*. Build command dan output (`public`) sudah diatur `vercel.json`, jangan diisi manual.
 - **Settings > Environment Variables**:
 
 | Nama | Isi |
@@ -99,7 +99,7 @@ Menguji seluruh API dua kali: dengan penyimpanan lokal dan dengan driver Supabas
 
 ## Struktur
 ```
-frontend/                 # web statis (output Vercel)
+frontend/                 # web statis (saat build Vercel disalin ke public/)
   index.html
   css/style.css
   js/config.js            # pengaturan (mode data, warna, peta dasar)
