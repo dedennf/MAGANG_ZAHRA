@@ -30,3 +30,18 @@ test('Supabase: tabel belum dibuat memberi pesan yang jelas', async () => {
   const s = createSupabaseStore({ url: 'http://127.0.0.1:1', key: 'x', bucket: BUCKET, client: broken });
   await assert.rejects(s.init(), (e) => e.status === 503 && /schema\.sql/.test(e.message));
 });
+
+test('Supabase: salah isi URL atau kunci langsung diberi pesan yang jelas', () => {
+  const { createSupabaseStore: mk, keyProblem, explain } = require('../src/store/supabase');
+  const jwt = (role) => ['e30', Buffer.from(JSON.stringify({ role })).toString('base64url'), 'x'].join('.');
+  assert.equal(keyProblem(jwt('anon')), 'anon');
+  assert.equal(keyProblem(jwt('service_role')), null);
+  assert.equal(keyProblem('sb_publishable_abc'), 'publishable');
+  assert.equal(keyProblem('sb_secret_abc'), null);
+  assert.throws(() => mk({ url: 'https://abc.supabase.co', key: jwt('anon'), bucket: 'b' }), (e) => e.status === 503 && /anon/.test(e.message));
+  assert.throws(() => mk({ url: 'https://supabase.com/dashboard/project/abc', key: 'sb_secret_x', bucket: 'b' }), (e) => e.expose && /Project URL/.test(e.message));
+  assert.ok(mk({ url: 'https://abc.supabase.co', key: 'sb_secret_x', bucket: 'b' }));
+  assert.match(explain({ message: 'Invalid API key' }, 'x'), /service_role/);
+  assert.match(explain({ message: 'TypeError: fetch failed' }, 'x'), /Project URL/);
+  assert.match(explain({ message: 'new row violates row-level security policy' }, 'x'), /anon/);
+});
