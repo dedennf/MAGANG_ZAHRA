@@ -516,7 +516,7 @@
     if (res.legenda) { formR.lg_min.value = res.legenda.min; formR.lg_max.value = res.legenda.max; formR.lg_satuan.value = res.legenda.satuan; }
     syncVisibility();
     const i = res.info, mb = (x) => (x / 1048576).toLocaleString('id-ID', { maximumFractionDigits: 1 });
-    tiffStatus(`<b>GeoTIFF terbaca.</b> ${res.jenis === 'dem' ? 'DEM (elevasi)' : 'Ortomosaik'} · ${esc(i.crs)} · ${i.asli[0].toLocaleString('id-ID')} x ${i.asli[1].toLocaleString('id-ID')} piksel${i.resolusi_m ? ` · resolusi ${String(i.resolusi_m).replace('.', ',')} m/piksel` : ''}.<br>
+    tiffStatus(`<b>GeoTIFF terbaca.</b> ${res.jenis === 'dem' ? 'DEM (elevasi)' : 'Ortomosaik'} · ${esc(i.crs)} · ${i.asli[0].toLocaleString('id-ID')} x ${i.asli[1].toLocaleString('id-ID')} piksel${i.resolusi_m ? ` · resolusi ${String(i.resolusi_m).replace('.', ',')} m/piksel` : ''}${i.warna ? ` · warna ${esc(i.warna)}` : ''}.<br>${i.warna === 'abu-abu (1 band)' ? '<b class="form-error">File ini hanya berisi satu band, jadi memang tampil abu-abu. Ekspor ulang ortomosaik dari Metashape dengan band RGB.</b><br>' : ''}
       Disimpan sebagai ${ext.toUpperCase()} ${res.width.toLocaleString('id-ID')} x ${res.height.toLocaleString('id-ID')} piksel (${mb(blob.size)} MB, dari ${mb(file.size)} MB). Batas koordinat sudah terisi.`, 'ok');
     drawBounds();
     const b = boundsFromForm(); if (b) mapR.fitBounds(b, { padding: [20, 20] });

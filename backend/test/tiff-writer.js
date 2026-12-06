@@ -6,11 +6,12 @@
 const TYPE = { BYTE: 1, ASCII: 2, SHORT: 3, LONG: 4, DOUBLE: 12 };
 const SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 12: 8 };
 
-function writeGeoTiff({ width, height, bands, float = false, geo = null, nodata = null, photometric = null, colorMap = null }) {
-  const spp = bands.length;
+function writeGeoTiff({ width, height, bands, float = false, geo = null, nodata = null, photometric = null, colorMap = null, jpeg = null }) {
+  const spp = jpeg ? 3 : bands.length;
   const bps = float ? 4 : 1;
-  const pixels = Buffer.alloc(width * height * spp * bps);
-  for (let i = 0; i < width * height; i++) {
+  // jpeg: satu strip berisi aliran JPEG utuh (kompresi 7), bands diabaikan
+  const pixels = jpeg ? Buffer.from(jpeg) : Buffer.alloc(width * height * spp * bps);
+  for (let i = 0; !jpeg && i < width * height; i++) {
     for (let b = 0; b < spp; b++) {
       const o = (i * spp + b) * bps;
       if (float) pixels.writeFloatLE(bands[b][i], o); else pixels[o] = bands[b][i];
@@ -21,7 +22,7 @@ function writeGeoTiff({ width, height, bands, float = false, geo = null, nodata 
     [256, TYPE.LONG, [width]],
     [257, TYPE.LONG, [height]],
     [258, TYPE.SHORT, Array(spp).fill(bps * 8)],
-    [259, TYPE.SHORT, [1]],
+    [259, TYPE.SHORT, [jpeg ? 7 : 1]],
     [262, TYPE.SHORT, [photometric ?? (spp >= 3 ? 2 : 1)]],
     [273, TYPE.LONG, [0]], // diisi belakangan
     [277, TYPE.SHORT, [spp]],

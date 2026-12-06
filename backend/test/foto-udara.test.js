@@ -89,6 +89,21 @@ test('ortomosaik YCbCr (ekspor TIFF berkompresi JPEG) dan berpalet tetap berwarn
   assert.deepEqual(pixelAt(pal, la, w + (e - w) * 0.75), [30, 120, 40, 255]);
 });
 
+test('TIFF JPEG: ruang warna dibaca dari aliran JPEG, bukan hanya dari tag TIFF', async () => {
+  // Aliran 4:2:0 YCbCr (dibuat Pillow, penanda JFIF dibuang seperti di dalam TIFF) tetapi tag TIFF menulis RGB.
+  // GDAL dan QGIS tetap menampilkannya berwarna, jadi WebGIS juga harus begitu.
+  const YCC = Buffer.from('/9j/2wBDAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/2wBDAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/wAARCAAIABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD8h6/P+iiv7g/Yxf8AOSP/AHh7/wCCkf6OftZ/+bA/95U/+Bwf/9k=', 'base64'); // 16 x 8, kiri merah (200,30,30), kanan biru (30,30,200)
+  // Aliran RGB sungguhan (ID komponen R, G, B) dari TIFF JPEG Pillow: tidak boleh diubah lagi
+  const RGB = Buffer.from('/9j/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/wAARCABAAEADUhEARxEAQhEA/9oADANSAEcAQgAAPwD0ivHa8dooooooooor5Vor6qooooooooor6qor5Vooooooooor5Vor6qooooooooor6qor5Vooooooooor5Vor6qooooooooor6qor5Vooooooooor5Vor6qooooooooor6qor5Vooooooooor5Vor6qooooooooor6qor5Vooooooooor5Vor6qooooooooor6qor5Vooooooooor5Vor6qooooooooor6qor5Vooooooooor5Vor6qooooooooor/9k=', 'base64'); // 64 x 64, warna sama
+  const dekat = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 6);
+  for (const [jpeg, W, H, photometric] of [[YCC, 16, 8, 2], [YCC, 16, 8, 6], [RGB, 64, 64, 2]]) {
+    const res = await FU.read(writeGeoTiff({ width: W, height: H, bands: [], jpeg, photometric, geo: { res: [0.5, 0.5], origin: [E0, N0], epsg: 32748 } }), { GeoTIFF });
+    const [[s, w], [n, e]] = res.bounds, la = (s + n) / 2;
+    const ki = pixelAt(res, la, w + (e - w) * 0.2), ka = pixelAt(res, la, w + (e - w) * 0.8);
+    assert.ok(dekat(ki, [200, 30, 30, 255]) && dekat(ka, [30, 30, 200, 255]), `${W}x${H} tag ${photometric}: ${ki} / ${ka}`);
+  }
+});
+
 test('DEM float32 EPSG:4326 dengan nodata -32767: legenda dan transparansi', async () => {
   const W = 120, H = 90;
   const v = new Float32Array(W * H);
