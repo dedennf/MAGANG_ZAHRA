@@ -90,6 +90,24 @@ test('DEM float32 EPSG:4326 dengan nodata -32767: legenda dan transparansi', asy
   assert.ok(hi[0] > hi[2], 'elevasi tinggi berwarna merah');
 });
 
+test('DEM tanpa GeoKey (misalnya DEMNAS yang diolah ulang): sistem koordinat ditebak dari angka', async () => {
+  const W = 50, H = 40;
+  const v = new Float32Array(W * H).map((_, i) => 20 + (i % W));
+  const derajat = writeGeoTiff({ width: W, height: H, bands: [v], float: true, geo: { res: [0.0001, 0.0001], origin: [106.67, -6.25], tanpaKunci: true } });
+  const a = await FU.read(derajat, { GeoTIFF });
+  assert.equal(a.info.epsg, 4326);
+  assert.ok(Math.abs(a.bounds[0][1] - 106.67) < 1e-9 && Math.abs(a.bounds[1][0] - -6.25) < 1e-9);
+  assert.match(a.info.crs, /ditebak/);
+
+  const utm = writeGeoTiff({ width: W, height: H, bands: [v], float: true, geo: { res: [10, 10], origin: [E0, N0], tanpaKunci: true } });
+  const b = await FU.read(utm, { GeoTIFF });
+  assert.equal(b.info.epsg, 32748);
+  assert.ok(Math.abs(b.bounds[1][0] - -6.25) < 0.05 && Math.abs(b.bounds[0][1] - 106.67) < 0.05);
+
+  const aneh = writeGeoTiff({ width: W, height: H, bands: [v], float: true, geo: { res: [1, 1], origin: [2500000, 4000000], tanpaKunci: true } });
+  await assert.rejects(FU.read(aneh, { GeoTIFF }), /tidak dicantumkan/);
+});
+
 test('gambar besar diperkecil sesuai maxSize', async () => {
   const W = 600, H = 300;
   const k = new Uint8Array(W * H).fill(128);
@@ -103,7 +121,7 @@ test('gambar besar diperkecil sesuai maxSize', async () => {
 test('pesan jelas untuk file yang tidak bisa dipakai', async () => {
   const px = new Uint8Array(16).fill(1);
   const noGeo = writeGeoTiff({ width: 4, height: 4, bands: [px, px, px] });
-  await assert.rejects(FU.read(noGeo, { GeoTIFF }), (e) => e instanceof FU.FotoUdaraError && /georeferensi/.test(e.message));
+  await assert.rejects(FU.read(noGeo, { GeoTIFF }), (e) => e instanceof FU.FotoUdaraError && /georeferensi/.test(e.message) && /QGIS/.test(e.message));
 
   const lambert = writeGeoTiff({ width: 4, height: 4, bands: [px, px, px], geo: { res: [1, 1], origin: [650000, 6860000], epsg: 2154 } });
   await assert.rejects(FU.read(lambert, { GeoTIFF }), (e) => /EPSG:2154 belum didukung/.test(e.message) && /EPSG:32748/.test(e.message));

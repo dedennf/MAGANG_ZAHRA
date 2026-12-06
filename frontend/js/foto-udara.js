@@ -1,5 +1,5 @@
 /**
- * Konverter foto udara GeoTIFF (ortomosaik / DEM hasil Metashape) untuk peta Leaflet.
+ * Konverter foto udara GeoTIFF (ortomosaik / DEM hasil Metashape, DEMNAS BIG, dan sejenisnya) untuk peta Leaflet.
  *
  * Alur: baca GeoTIFF di browser -> kenali sistem koordinat -> perkecil bila terlalu besar
  * -> proyeksikan ulang ke Web Mercator (proyeksi peta Leaflet) -> gambar RGBA + batas lat/lng.
@@ -78,17 +78,38 @@
 
   class FotoUdaraError extends Error {}
 
-  const SARAN_CRS = 'Ekspor ulang dari Metashape dengan sistem koordinat WGS 84 (EPSG:4326) atau WGS 84 / UTM zone 48S (EPSG:32748).';
+  const SARAN_CRS = 'Ekspor ulang dari Metashape atau QGIS dengan sistem koordinat WGS 84 (EPSG:4326) atau WGS 84 / UTM zone 48S (EPSG:32748).';
+  const SARAN_POSISI = 'Data DEMNAS dari BIG sudah membawa posisi bila diunduh langsung dari portalnya. Bila file sudah dipotong atau diolah di aplikasi lain, simpan ulang di QGIS lewat menu Raster > Konversi > Terjemahkan (Translate), isi "Tetapkan SRS keluaran" dengan EPSG:4326, lalu unggah file hasilnya.';
+  const geografis = (epsg, nama) => ({ epsg, nama, toLatLng: (x, y) => [y, x], fromLatLng: (lat, lng) => [lng, lat] });
+
+  /**
+   * File tanpa GeoKey tapi punya tie point / transformasi: sistem koordinat ditebak dari angka koordinatnya.
+   * Angka dalam rentang derajat dianggap WGS 84 geografis (DEMNAS dan sebagian besar DEM global memakai ini).
+   * Angka meter yang jatuh di Jawa bagian barat bila dibaca sebagai UTM 48S dianggap EPSG:32748.
+   */
+  function tebakCrs(bbox) {
+    const [minx, miny, maxx, maxy] = bbox;
+    if (minx >= -180 && maxx <= 180 && miny >= -90 && maxy <= 90 && maxx > minx && maxy > miny) {
+      return geografis(4326, 'WGS 84 geografis (EPSG:4326, ditebak dari koordinat karena file tidak mencantumkan sistem koordinat)');
+    }
+    if (minx > 100000 && maxx < 900000 && miny > 8.9e6 && maxy < 1e7) {
+      const [lat, lng] = utmInverse((minx + maxx) / 2, (miny + maxy) / 2, 48, true);
+      if (lat > -9 && lat < -5 && lng > 104 && lng < 109.5) {
+        return { epsg: 32748, nama: 'WGS 84 / UTM zone 48S (EPSG:32748, ditebak dari koordinat karena file tidak mencantumkan sistem koordinat)', toLatLng: (x, y) => utmInverse(x, y, 48, true), fromLatLng: (lat2, lng2) => utmForward(lat2, lng2, 48, true) };
+      }
+    }
+    throw new FotoUdaraError('File ini punya titik posisi, tetapi sistem koordinatnya tidak dicantumkan dan angkanya tidak cocok dengan WGS 84 atau UTM 48S. ' + SARAN_CRS);
+  }
 
   /** Kenali sistem koordinat dari GeoKey. Hasil: { epsg, nama, toLatLng(x,y), fromLatLng(lat,lng) } */
   function crsFromKeys(keys) {
-    if (!keys) throw new FotoUdaraError('File ini tidak punya informasi georeferensi (bukan GeoTIFF). ' + SARAN_CRS);
+    if (!keys) return null; // ditangani tebakCrs bila file punya tie point
     const proj = keys.ProjectedCSTypeGeoKey;
     const geog = keys.GeographicTypeGeoKey;
     const epsg = proj && proj !== 32767 ? proj : (!proj ? geog : null);
     if (!epsg || epsg === 32767) throw new FotoUdaraError('Sistem koordinat file ini buatan sendiri (user-defined) dan belum bisa dibaca. ' + SARAN_CRS);
     if (!proj && [4326, 4258, 4269, 4167].includes(geog)) {
-      return { epsg: geog, nama: `WGS 84 geografis (EPSG:${geog})`, toLatLng: (x, y) => [y, x], fromLatLng: (lat, lng) => [lng, lat] };
+      return geografis(geog, `WGS 84 geografis (EPSG:${geog})`);
     }
     if (proj === 3857 || proj === 900913 || proj === 3785) {
       return { epsg: proj, nama: 'Web Mercator (EPSG:3857)', toLatLng: (x, y) => [mercLat(y), mercLng(x)], fromLatLng: (lat, lng) => [mercX(lng), mercY(lat)] };
@@ -143,7 +164,7 @@
     try {
       tiff = source instanceof ArrayBuffer ? await GT.fromArrayBuffer(source) : await GT.fromBlob(source);
     } catch (e) {
-      throw new FotoUdaraError('File tidak terbaca sebagai TIFF. Pastikan formatnya .tif atau .tiff hasil ekspor Metashape.');
+      throw new FotoUdaraError('File tidak terbaca sebagai TIFF. Pastikan formatnya .tif atau .tiff (GeoTIFF).');
     }
     const img = await tiff.getImage();
     const W = img.getWidth(), H = img.getHeight();
@@ -151,14 +172,21 @@
     if (fd.ModelTransformation && (fd.ModelTransformation[1] || fd.ModelTransformation[4])) {
       throw new FotoUdaraError('GeoTIFF ini berputar (rotated) dan belum didukung. Ekspor ulang tanpa rotasi (utara di atas).');
     }
-    const crs = crsFromKeys(img.getGeoKeys());
     let bbox;
-    try { bbox = img.getBoundingBox(); } catch { throw new FotoUdaraError('Posisi file ini tidak ditemukan (tidak ada tie point). ' + SARAN_CRS); }
+    try { bbox = img.getBoundingBox(); } catch { bbox = null; }
+    const adaPosisi = bbox && (fd.ModelTiepoint || fd.ModelTransformation);
+    const keys = img.getGeoKeys();
+    if (!adaPosisi) {
+      throw new FotoUdaraError(keys
+        ? 'Sistem koordinat file ini ada, tetapi titik posisinya (tie point) tidak ditemukan. ' + SARAN_POSISI
+        : 'File ini tidak punya informasi posisi (georeferensi), jadi tidak bisa diletakkan di peta. ' + SARAN_POSISI);
+    }
+    const crs = crsFromKeys(keys) || tebakCrs(bbox);
     const [minx, miny, maxx, maxy] = bbox;
 
     const nImages = await tiff.getImageCount();
     if (nImages < 2 && W * H > 60e6) {
-      throw new FotoUdaraError(`Ukurannya ${W.toLocaleString('id-ID')} x ${H.toLocaleString('id-ID')} piksel tanpa overview, terlalu berat untuk dibaca browser. Di Metashape centang "Generate TIFF overviews" saat ekspor, atau perkecil resolusinya.`);
+      throw new FotoUdaraError(`Ukurannya ${W.toLocaleString('id-ID')} x ${H.toLocaleString('id-ID')} piksel tanpa overview, terlalu berat untuk dibaca browser. Potong dulu ke kawasan yang dibutuhkan (QGIS: Raster > Ekstraksi > Potong Raster dengan Luasan), atau di Metashape centang "Generate TIFF overviews" saat ekspor.`);
     }
 
     const spp = img.getSamplesPerPixel();

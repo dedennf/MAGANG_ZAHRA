@@ -61,8 +61,8 @@
 
   // ---------------- peta pemilih lokasi ----------------
   function baseTiles(map) {
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap &copy; CARTO', subdomains: 'abcd', maxZoom: 20,
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors', maxNativeZoom: 19, maxZoom: 20,
     }).addTo(map);
   }
   function makePicker(el, onPick) {

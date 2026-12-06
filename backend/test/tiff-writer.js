@@ -34,6 +34,8 @@ function writeGeoTiff({ width, height, bands, float = false, geo = null, nodata 
   if (geo) {
     tags.push([33550, TYPE.DOUBLE, [geo.res[0], geo.res[1], 0]]);
     tags.push([33922, TYPE.DOUBLE, [0, 0, 0, geo.origin[0], geo.origin[1], 0]]);
+  }
+  if (geo && !geo.tanpaKunci) {
     const keys = [[1024, geo.epsgType === 'geographic' ? 2 : 1], [1025, 1]];
     if (geo.epsgType === 'geographic') keys.push([2048, geo.epsg]); else keys.push([3072, geo.epsg]);
     tags.push([34735, TYPE.SHORT, [1, 1, 0, keys.length, ...keys.flatMap(([k, v]) => [k, 0, 1, v])]]);
