@@ -52,21 +52,48 @@
   L.control.zoom({ position: 'topright' }).addTo(map);
   map.attributionControl.setPrefix(false);
 
+  // Peta dasar gratis tanpa API key. Syarat pakai: atribusi tampil di pojok peta.
+  const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
   const BASEMAPS = {
-    terang: { label: 'Terang', url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', attr: '© OpenStreetMap contributors © CARTO' },
-    osm: { label: 'OSM', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attr: '© OpenStreetMap contributors' },
-    satelit: { label: 'Citra', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attr: 'Citra © Esri, Maxar, Earthstar Geographics' },
+    terang: { label: 'Terang', layers: [{ url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', sub: 'abcd', max: 20 }], attr: '© OpenStreetMap contributors © CARTO' },
+    polos: { label: 'Polos', layers: [{ url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', sub: 'abcd', max: 20 }], attr: '© OpenStreetMap contributors © CARTO' },
+    osm: { label: 'OSM', layers: [{ url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max: 19 }], attr: '© OpenStreetMap contributors' },
+    citra: { label: 'Citra satelit', layers: [{ url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, max: 19 }], attr: 'Citra © Esri, Maxar, Earthstar Geographics' },
+    hibrida: { label: 'Citra + label', layers: [
+      { url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, max: 19 },
+      { url: `${ESRI}/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}`, max: 19 },
+      { url: `${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`, max: 19 },
+    ], attr: 'Citra dan label © Esri, Maxar, Earthstar Geographics' },
+    topo: { label: 'Topografi', layers: [{ url: `${ESRI}/World_Topo_Map/MapServer/tile/{z}/{y}/{x}`, max: 19 }], attr: 'Peta © Esri, HERE, Garmin, © OpenStreetMap contributors' },
+    gelap: { label: 'Gelap', layers: [{ url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', sub: 'abcd', max: 20 }], attr: '© OpenStreetMap contributors © CARTO' },
   };
+  // gambar pratinjau: satu tile zoom 15 tepat di lokasi Vazza
+  const THUMB_Z = 15;
+  const tileXY = ([lat, lng], z) => {
+    const n = 2 ** z, r = (lat * Math.PI) / 180;
+    return [Math.floor(((lng + 180) / 360) * n), Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n)];
+  };
+  const [TX, TY] = tileXY(D.CENTER, THUMB_Z);
+  const thumbUrl = (u) => u.replace('{s}', 'a').replace('{r}', '').replace('{z}', THUMB_Z).replace('{x}', TX).replace('{y}', TY);
   let base;
   function setBase(id) {
+    if (!BASEMAPS[id]) id = 'terang';
     if (base) map.removeLayer(base);
     const b = BASEMAPS[id];
-    base = L.tileLayer(b.url, { attribution: b.attr, maxZoom: 19, subdomains: 'abcd', crossOrigin: true }).addTo(map);
+    base = L.layerGroup(b.layers.map((l, i) => L.tileLayer(l.url, {
+      attribution: i === 0 ? b.attr : '', subdomains: l.sub || 'abc', maxNativeZoom: l.max, maxZoom: 19, crossOrigin: true,
+    }))).addTo(map);
+    document.body.dataset.base = id; // dipakai CSS supaya cincin tetap terbaca di citra dan peta gelap
     $$('#basemaps button').forEach((x) => x.setAttribute('aria-checked', String(x.dataset.id === id)));
+    try { localStorage.setItem('vazza.basemap', id); } catch (e) { /* mode privat */ }
   }
-  $('#basemaps').innerHTML = Object.entries(BASEMAPS).map(([id, b]) => `<button type="button" role="radio" data-id="${id}">${b.label}</button>`).join('');
+  $('#basemaps').innerHTML = Object.entries(BASEMAPS).map(([id, b]) => `<button type="button" role="radio" data-id="${id}" aria-checked="false">
+      <span class="bm__img">${b.layers.map((l) => `<img src="${thumbUrl(l.url)}" alt="" loading="lazy" decoding="async" />`).join('')}</span>
+      <span class="bm__label">${b.label}</span></button>`).join('');
   $('#basemaps').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setBase(b.dataset.id); });
-  setBase('terang');
+  let savedBase = 'terang';
+  try { savedBase = localStorage.getItem('vazza.basemap') || 'terang'; } catch (e) { /* mode privat */ }
+  setBase(savedBase);
 
   // ---------- titik Vazza ----------
   const homeIcon = L.divIcon({
@@ -84,7 +111,7 @@
       const active = m === state.ring;
       const inside = m <= state.ring;
       L.circle(D.CENTER, {
-        radius: m, interactive: false,
+        radius: m, interactive: false, className: 'ring',
         color: active ? '#0f766e' : '#0f766e', weight: active ? 2.5 : 1.2, opacity: inside ? 0.9 : 0.35,
         dashArray: active ? null : '5 6', fillColor: '#14b8a6', fillOpacity: active ? 0.07 : 0,
       }).addTo(ringLayer);
