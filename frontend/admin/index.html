@@ -243,11 +243,6 @@ npm start</pre>
               <label class="f"><span>Kecamatan</span><input name="kecamatan" maxlength="100" /></label>
               <label class="f"><span>Kelurahan</span><input name="kelurahan" maxlength="100" /></label>
               <label class="f"><span>Sumber batas wilayah</span><input name="sumber_wilayah" maxlength="200" /></label>
-              <label class="f"><span>Jumlah penduduk (jiwa)</span><input name="penduduk" inputmode="numeric" placeholder="contoh 48.120" /></label>
-              <label class="f"><span>Kepadatan (jiwa/km²)</span><input name="kepadatan" inputmode="numeric" /></label>
-              <label class="f"><span>Usia produktif (%)</span><input name="usia_produktif" inputmode="decimal" /></label>
-              <label class="f"><span>Tahun data</span><input name="tahun" inputmode="numeric" /></label>
-              <label class="f f--wide"><span>Sumber data penduduk</span><input name="sumber_demografi" maxlength="300" placeholder="BPS Kota Tangerang Selatan, Kecamatan Pondok Aren Dalam Angka 2025" /></label>
               <label class="f"><span>Radius ambil OSM (m)</span><input name="radius_osm" inputmode="numeric" /></label>
               <p class="f--wide muted small" style="margin:0">Klik peta atau geser penanda untuk memindahkan titik pusat. Setelah titik pindah, tekan "Perbarui dari OSM" supaya fasilitas di sekitarnya ikut terambil.</p>
               <p class="form-error f--wide" id="vazza-error" role="alert"></p>
@@ -263,7 +258,7 @@ npm start</pre>
             <div class="tab__actions"><button class="btn btn--ghost btn--sm" type="button" id="btn-inarisk">Perbarui dari inaRISK</button></div>
           </div>
           <ul class="ir-list" id="ir-list"></ul>
-          <p class="muted small">Yang diambil: grid indeks bahaya banjir per 100 m dalam radius ambil OSM (paling jauh 5 km), dan indeks enam jenis bahaya di titik pusat. Kelas: rendah 0 sampai 0,333, sedang 0,334 sampai 0,666, tinggi 0,667 sampai 1. Setelah titik pusat dipindah, tekan tombol ini lagi.</p>
+          <p class="muted small">Yang diambil: grid indeks per 100 m untuk enam jenis bahaya (banjir, banjir bandang, cuaca ekstrem, tanah longsor, gempa bumi, kekeringan) dalam radius ambil OSM (paling jauh 5 km), dan nilai indeksnya di titik pusat. Setiap jenis bisa dipilih pengunjung sebagai lapisan peta. Kelas: rendah 0 sampai 0,333, sedang 0,334 sampai 0,666, tinggi 0,667 sampai 1. Setelah titik pusat dipindah, tekan tombol ini lagi.</p>
         </div>
 
         <div class="card">

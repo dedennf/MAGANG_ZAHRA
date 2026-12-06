@@ -13,7 +13,6 @@ Satu paket untuk halaman peta dan halaman 3D:
   "pengaturan": {
     "nama": "Vazza Living at Graha Raya", "pusat": { "lat": -6.257708, "lng": 106.684198 },
     "wilayah": { "kota": "...", "kecamatan": "...", "kelurahan": "...", "sumber": "..." },
-    "demografi": { "penduduk": null, "kepadatan": null, "usia_produktif": null, "tahun": null, "sumber": "..." },
     "radius_osm": 5000
   },
   "konten": {
@@ -29,15 +28,16 @@ Satu paket untuk halaman peta dan halaman 3D:
   "inarisk": {
     "sumber": "inaRISK BNPB, indeks bahaya (ArcGIS ImageServer)", "diambil": "2026-12-06", "cadangan": true,
     "pusat": [-6.257708, 106.684198], "radius_m": 5000, "step_m": 100,
-    "grid": { "sisi": 101, "dlat": 0.000898, "dlng": 0.000904, "kelas": "   ...0123..." },
+    "grid": { "sisi": 101, "dlat": 0.000898, "dlng": 0.000904, "lapisan": { "banjir": "   ...0123...", "kekeringan": "..." } },
     "titik": [{ "id": "banjir", "label": "Banjir", "layanan": "INDEKS_BAHAYA_BANJIR", "nilai": 0.333, "kelas": 1 }]
   }
 }
 ```
 
-`inarisk` adalah cuplikan indeks bahaya inaRISK BNPB. `grid.kelas` berisi `sisi x sisi` karakter, baris pertama
+`inarisk` adalah cuplikan indeks bahaya inaRISK BNPB. `grid.lapisan` berisi satu grid per jenis bahaya
+(`banjir`, `banjir_bandang`, `cuaca_ekstrem`, `tanah_longsor`, `gempabumi`, `kekeringan`). Tiap grid berisi `sisi x sisi` karakter, baris pertama
 paling utara: spasi berarti di luar lingkaran radius, `0` tidak terpetakan (NoData), `1` rendah (0 sampai 0,333),
-`2` sedang (0,334 sampai 0,666), `3` tinggi (0,667 sampai 1). Grid berisi indeks bahaya banjir, sedangkan `titik`
+`2` sedang (0,334 sampai 0,666), `3` tinggi (0,667 sampai 1). Jenis yang gagal diambil tidak ada di `lapisan`. `titik`
 berisi nilai beberapa jenis bahaya tepat di titik pusat (`kelas: null` berarti gagal diambil). `cadangan: true`
 berarti data bawaan dari `frontend/js/inarisk.js`, belum pernah diperbarui lewat admin.
 
@@ -74,7 +74,7 @@ Error dikembalikan sebagai `{ "error": "pesan" }`.
 | POST | `/uploads` | minta izin unggah `{ kind, name, size }` (lihat di bawah) |
 | PUT | `/identity` | ubah identitas (JSON) |
 | POST / DELETE | `/identity/logo_kampus`, `/identity/foto` | `{ url }` hasil unggahan / kembalikan bawaan |
-| GET / PUT | `/vazza` | pengaturan lokasi, wilayah, demografi (GET juga memuat semua fasilitas, termasuk yang disembunyikan) |
+| GET / PUT | `/vazza` | pengaturan lokasi dan wilayah (GET juga memuat semua fasilitas, termasuk yang disembunyikan) |
 | POST | `/vazza/fasilitas` | tambah fasilitas `{ kategori, tipe, nama, lat, lng, catatan?, tampil?, terverifikasi? }`, sumber `survei` |
 | PUT / DELETE | `/vazza/fasilitas/:id` | ubah / hapus. Fasilitas OSM yang diubah ditandai `disunting` dan tidak ditimpa pembaruan OSM |
 | POST | `/vazza/osm` | ambil ulang dari OpenStreetMap di sekitar titik pusat (maksimal sekitar 50 detik) |

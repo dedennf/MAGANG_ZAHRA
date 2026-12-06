@@ -1,5 +1,5 @@
 /**
- * Ambil data Vazza dari server (/api/vazza): titik pusat, wilayah, demografi, konten halaman,
+ * Ambil data Vazza dari server (/api/vazza): titik pusat, wilayah, konten halaman,
  * identitas pembuat, dan fasilitas yang dikelola lewat admin. Bila server tidak ada atau gagal (misalnya dibuka sebagai file statis),
  * halaman tetap memakai data bawaan dari vazza-data.js dan fasilitas-osm.js.
  * Halaman menunggu window.VAZZA_READY sebelum menggambar peta.
@@ -18,7 +18,6 @@
       const p = j.pengaturan || {};
       if (p.pusat && Number.isFinite(p.pusat.lat) && Number.isFinite(p.pusat.lng)) D.CENTER = [p.pusat.lat, p.pusat.lng];
       D.WILAYAH = p.wilayah || null;
-      D.DEMOGRAFI = p.demografi || null;
       if (j.konten) D.KONTEN = j.konten;
       if (j.pembuat) D.PEMBUAT = j.pembuat;
       if (j.inarisk && j.inarisk.grid) D.INARISK = j.inarisk;

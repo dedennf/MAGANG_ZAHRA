@@ -135,7 +135,7 @@ r.delete('/vazza/fasilitas/:id', async (req, res) => {
 r.post('/vazza/osm', async (req, res) => res.json(await vazza.refreshFromOsm()));
 
 // cuplikan bahaya inaRISK BNPB: diambil browser admin langsung dari server BNPB, lalu disimpan di sini
-const ringkasInarisk = (d) => (d ? { diambil: d.diambil, cadangan: !!d.cadangan, radius_m: d.radius_m, step_m: d.step_m, pusat: d.pusat, titik: d.titik } : null);
+const ringkasInarisk = (d) => (d ? { diambil: d.diambil, cadangan: !!d.cadangan, radius_m: d.radius_m, step_m: d.step_m, pusat: d.pusat, titik: d.titik, lapisan: Object.keys((d.grid && d.grid.lapisan) || {}) } : null);
 r.put('/vazza/inarisk', async (req, res) => res.json(ringkasInarisk(await vazza.saveInarisk(req.body))));
 
 // ======================= KONTEN WEBGIS =======================

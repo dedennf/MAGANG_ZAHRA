@@ -23,7 +23,6 @@ const DEFAULT_VAZZA = {
   nama: 'Vazza Living at Graha Raya',
   pusat: { lat: -6.257708, lng: 106.684198 },
   wilayah: { kota: 'Tangerang Selatan', kecamatan: 'Pondok Aren', kelurahan: 'Pondok Kacang Barat', sumber: 'Batas wilayah OpenStreetMap' },
-  demografi: { penduduk: null, kepadatan: null, usia_produktif: null, tahun: null, sumber: 'BPS Kota Tangerang Selatan, Kecamatan Pondok Aren Dalam Angka' },
   radius_osm: 5000,
 };
 
@@ -41,17 +40,10 @@ function num(v, label, { required = false, min = -Infinity, max = Infinity, bula
   if (n < min || n > max) throw new ValidationError(`${label} di luar rentang (${min} s.d. ${max}).`);
   return bulat ? Math.round(n) : n;
 }
-/** Angka populasi boleh ditulis dengan titik ribuan ("48.120"). */
-function jumlah(v, label) {
-  if (v === undefined || v === null || v === '') return null;
-  const s = String(v).trim().replace(/[.\s]/g, '').replace(',', '.');
-  return num(s, label, { min: 0 });
-}
 
 function cleanSettings(b, old = DEFAULT_VAZZA) {
   const p = b.pusat || {};
   const w = b.wilayah || {};
-  const d = b.demografi || {};
   return {
     nama: str(b.nama, 150) || old.nama,
     pusat: {
@@ -59,13 +51,6 @@ function cleanSettings(b, old = DEFAULT_VAZZA) {
       lng: num(p.lng, 'Longitude titik pusat', { required: true, min: -180, max: 180 }),
     },
     wilayah: { kota: str(w.kota, 100), kecamatan: str(w.kecamatan, 100), kelurahan: str(w.kelurahan, 100), sumber: str(w.sumber, 200) },
-    demografi: {
-      penduduk: jumlah(d.penduduk, 'Jumlah penduduk'),
-      kepadatan: jumlah(d.kepadatan, 'Kepadatan'),
-      usia_produktif: num(d.usia_produktif, 'Usia produktif', { min: 0, max: 100 }),
-      tahun: num(d.tahun, 'Tahun data', { min: 1990, max: 2100, bulat: true }),
-      sumber: str(d.sumber, 300),
-    },
     radius_osm: num(b.radius_osm, 'Radius OSM', { min: 500, max: 10000, bulat: true }) ?? old.radius_osm ?? 5000,
   };
 }
@@ -143,7 +128,8 @@ function ensureVazza() {
 
 async function getSettings() {
   await ensureVazza();
-  return { ...DEFAULT_VAZZA, ...((await db().getSetting('vazza')) || {}) };
+  const { demografi, ...simpan } = (await db().getSetting('vazza')) || {}; // data demografi tidak dipakai lagi
+  return { ...DEFAULT_VAZZA, ...simpan };
 }
 async function updateSettings(b) {
   const old = await getSettings();
@@ -213,12 +199,13 @@ const INARISK_FILE = path.join(FRONTEND_DIR, 'js', 'inarisk.js');
 function readStaticInarisk() {
   try {
     const m = fs.readFileSync(INARISK_FILE, 'utf8').match(/window\.VAZZA_INARISK\s*=\s*([\s\S]*?);\s*$/);
-    return m ? { ...JSON.parse(m[1]), cadangan: true } : null;
+    return m ? require('./inarisk').normalisasi({ ...JSON.parse(m[1]), cadangan: true }) : null;
   } catch { return null; }
 }
 /** Cuplikan terakhir dari admin, atau file cadangan bawaan. */
 async function getInarisk() {
-  return (await db().getSetting('vazza_inarisk')) || readStaticInarisk();
+  const { normalisasi } = require('./inarisk');
+  return normalisasi((await db().getSetting('vazza_inarisk')) || readStaticInarisk());
 }
 /** Simpan cuplikan yang diambil browser admin dari server BNPB (dicek dulu bentuknya). */
 async function saveInarisk(body) {

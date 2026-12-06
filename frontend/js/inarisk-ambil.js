@@ -5,8 +5,8 @@
  *   - Node (scripts/ambil-inarisk.js dan backend/src/inarisk.js), lewat require()
  *
  * Yang diambil:
- *   1. grid indeks bahaya banjir per 100 m dalam radius tertentu dari titik pusat
- *      (untuk lapisan peta dan persentase luas tiap kelas di dalam cincin radius)
+ *   1. grid indeks per 100 m untuk tiap jenis bahaya dalam radius tertentu dari titik pusat
+ *      (untuk lapisan peta yang bisa dipilih dan persentase luas tiap kelas di dalam cincin radius)
  *   2. nilai indeks beberapa jenis bahaya tepat di titik pusat
  *
  * Kelas indeks 0 sampai 1 mengikuti dokumen Kajian Risiko Bencana BNPB:
@@ -111,29 +111,35 @@
     const { center, radius = 5000, step = 100, fetchImpl, tries = 3, timeoutMs = 15000, totalMs, paralel = 3, onProgress = () => {} } = opt;
     const deadline = totalMs ? Date.now() + totalMs : null;
     const g = buatGrid(center, radius, step);
-    const kelas = new Array(g.sisi * g.sisi).fill(' ');
     const batches = [];
     for (let k = 0; k < g.titik.length; k += BATCH) batches.push(g.titik.slice(k, k + BATCH));
-    const total = batches.length + BAHAYA.length;
+    // satu tugas = satu jenis bahaya x satu potongan 1000 titik
+    const tugas = [];
+    const kelas = {};
+    BAHAYA.forEach((jenis) => { kelas[jenis.id] = new Array(g.sisi * g.sisi).fill(' '); batches.forEach((b) => tugas.push({ jenis, b })); });
+    const total = tugas.length + BAHAYA.length;
     let selesai = 0;
-    const gagal = [];
+    const gagalJenis = new Map();
     let idx = 0;
     async function kerja() {
-      while (idx < batches.length && !gagal.length) {
-        const b = batches[idx++];
+      while (idx < tugas.length) {
+        const { jenis, b } = tugas[idx++];
+        if (gagalJenis.has(jenis.id)) { onProgress(++selesai, total); continue; }
         try {
-          const v = await getSamples('INDEKS_BAHAYA_BANJIR', b.map((p) => [+p.lng.toFixed(6), +p.lat.toFixed(6)]), { fetchImpl, tries, timeoutMs, deadline });
-          b.forEach((p, k) => { kelas[p.i] = String(kelasDari(v[k])); });
-          onProgress(++selesai, total);
-        } catch (e) { gagal.push(e.message); }
+          const v = await getSamples(jenis.layanan, b.map((p) => [+p.lng.toFixed(6), +p.lat.toFixed(6)]), { fetchImpl, tries, timeoutMs, deadline });
+          b.forEach((p, k) => { kelas[jenis.id][p.i] = String(kelasDari(v[k])); });
+        } catch (e) { gagalJenis.set(jenis.id, e.message); }
+        onProgress(++selesai, total);
       }
     }
     await Promise.all(Array.from({ length: paralel }, kerja));
-    if (gagal.length) {
-      const e = new Error(`Server inaRISK BNPB sedang tidak bisa dihubungi (${gagal[0]}). Coba lagi beberapa menit lagi.`);
+    if (gagalJenis.size === BAHAYA.length) {
+      const e = new Error(`Server inaRISK BNPB sedang tidak bisa dihubungi (${[...gagalJenis.values()][0]}). Coba lagi beberapa menit lagi.`);
       e.status = 502; e.expose = true;
       throw e;
     }
+    const lapisan = {};
+    BAHAYA.forEach((jenis) => { if (!gagalJenis.has(jenis.id)) lapisan[jenis.id] = kelas[jenis.id].join(''); });
 
     const titik = [];
     for (const b of BAHAYA) {
@@ -145,15 +151,23 @@
 
     return {
       sumber: 'inaRISK BNPB, indeks bahaya (ArcGIS ImageServer)',
-      layanan: `${BASE}/INDEKS_BAHAYA_BANJIR/ImageServer`,
+      layanan: `${BASE}`,
       portal: PORTAL,
       diambil: new Date().toISOString().slice(0, 10),
       pusat: center, radius_m: radius, step_m: step,
       ambang: 'rendah 0 sampai 0,333; sedang 0,334 sampai 0,666; tinggi 0,667 sampai 1',
-      grid: { sisi: g.sisi, dlat: g.dlat, dlng: g.dlng, kelas: kelas.join('') },
+      grid: { sisi: g.sisi, dlat: g.dlat, dlng: g.dlng, lapisan },
       titik,
     };
   }
 
-  return { BASE, PORTAL, BAHAYA, KELAS, kelasDari, buatGrid, getSamples, ambil };
+  /** Cuplikan versi awal hanya punya grid banjir (grid.kelas). Diubah ke bentuk baru grid.lapisan. */
+  function normalisasi(d) {
+    if (!d || !d.grid) return d || null;
+    if (d.grid.lapisan) return d;
+    const { kelas, ...g } = d.grid;
+    return { ...d, grid: { ...g, lapisan: typeof kelas === 'string' ? { banjir: kelas } : {} } };
+  }
+
+  return { BASE, PORTAL, BAHAYA, KELAS, kelasDari, buatGrid, getSamples, ambil, normalisasi };
 }));
