@@ -10,25 +10,27 @@ dengan tim pemasaran PT Jaya Real Property** sebelum tayang.
 
 Web perumahan biasa menjual *rumah*. Web ini menjual *lokasi* sekaligus rumahnya.
 
-Pengunjung datang ke satu peta. Di tengahnya ada cluster Vazza Living, dikelilingi lingkaran radius
-seperti fitur analisis lokasi di platform WebGIS (contoh tangkapan layar: panel Demografi,
-Perkiraan nilai tanah, Point of Interest, Kerawanan bencana). Panel samping menjawab pertanyaan
-calon pembeli satu per satu: siapa tetangganya, berapa nilai tanahnya, apa saja yang dekat,
-aman dari banjir atau tidak, lalu seperti apa rumahnya, lewat model 3D rumah contoh.
+Pengunjung datang ke satu peta. Di tengahnya ada cluster Vazza Living (dikelola PT Jaya Real Property),
+dikelilingi cincin radius seperti fitur analisis lokasi di platform WebGIS (contoh tangkapan layar: panel Demografi,
+Perkiraan nilai tanah, Point of Interest, Kerawanan bencana). Analisis utamanya adalah
+**radius ke fasilitas publik**: seberapa jauh sekolah, rumah sakit, stasiun, gerbang tol, tempat ibadah,
+dan pasar dari rumah. Panel samping lalu menambah konteks (demografi, nilai tanah, rawan bencana)
+dan diakhiri dengan model 3D rumah contoh.
 
-Jadi alurnya: **lokasi dulu, rumah kemudian, lalu ajakan menghubungi sales.**
+Jadi alurnya: **fasilitas di sekitar dulu, lingkungan, lalu rumahnya, ditutup ajakan menghubungi sales.**
 
 ## 2. Siapa penggunanya
 
 | Pengguna | Yang dicari | Fitur yang melayani |
 |---|---|---|
-| Calon pembeli (keluarga muda, pekerja Jakarta) | Akses ke tol/KRL, sekolah, RS, harga, keamanan lingkungan | Panel analisis radius, waktu tempuh, tipe unit, rumah contoh 3D |
+| Calon pembeli (keluarga muda, pekerja Jakarta) | Jarak ke tol/KRL, sekolah, RS, keamanan lingkungan | Analisis radius fasilitas publik, tipe unit, rumah contoh 3D |
 | Investor | Nilai tanah, tren harga sekitar | Kartu nilai tanah, perbandingan listing sekitar |
-| Tim sales JRP | Alat presentasi saat pameran atau di kantor pemasaran | Mode presentasi (layar penuh), siteplan status unit |
+| Tim sales JRP | Alat presentasi saat pameran atau di kantor pemasaran | Mode presentasi (layar penuh), ringkasan jarak fasilitas |
 | Penilai magang (kampus) | Bukti analisis spasial | Metodologi, sumber data, hasil olah drone (ortomosaik, DEM, 3D) |
 
 ## 3. Fakta proyek yang sudah ditemukan (perlu verifikasi)
 
+- **Pengelola:** Vazza Living dikelola PT Jaya Real Property.
 - **Kawasan:** Graha Raya dikembangkan PT Jaya Real Property, sekitar 350 ha, berdiri 1997, berada di antara
   Bintaro Jaya dan Alam Sutera, wilayah Serpong Utara (Pakujaya, Pondok Jagung) Kota Tangerang Selatan
   ([Jurnal STUPA Untar](https://journal.untar.ac.id/index.php/jstupa/article/view/27506),
@@ -49,9 +51,10 @@ Jadi alurnya: **lokasi dulu, rumah kemudian, lalu ajakan menghubungi sales.**
 |---|---|---|
 | Virtual tour 3D dan e-brochure | [Summarecon Serpong](https://summareconserpong.com/lang/en) | Ya, diganti model 3D hasil drone + Metashape |
 | Microsite per proyek, foto dan video | [Sinar Mas Land microsite](https://microsite.sinarmasland.com/bsd-city) | Ya, satu web khusus satu cluster |
-| Gambar siteplan statis | Listing [Rumah123](https://www.rumah123.com/perumahan-baru/properti/tangerang/summarecon-serpong/nps1786/) | Ditingkatkan jadi siteplan di atas peta |
-| Siteplan interaktif dengan status kavling | Ditawarkan vendor seperti [Anewgo](https://anewgo.com/communities) | Ya, status unit (tersedia, dipesan, terjual) |
-| Tombol WhatsApp, simulasi KPR | Umum di listing portal | Ya |
+| Gambar siteplan, siteplan interaktif | Listing [Rumah123](https://www.rumah123.com/perumahan-baru/properti/tangerang/summarecon-serpong/nps1786/), vendor seperti [Anewgo](https://anewgo.com/communities) | **Tidak dipakai** (sudah diputuskan) |
+| Simulasi KPR | Umum di listing portal | **Tidak dipakai** (sudah diputuskan) |
+| Daftar "dekat dengan ..." berupa teks | Umum di brosur dan listing | Diganti analisis radius fasilitas publik di peta, dengan jarak terukur |
+| Tombol WhatsApp | Umum di listing portal | Ya |
 
 Yang **jarang** ada di web pengembang: analisis lingkungan berbasis peta (demografi, nilai tanah, rawan bencana)
 dalam radius tertentu. Biasanya ini hanya ada di platform WebGIS. Di sinilah nilai beda web ini.
@@ -62,19 +65,20 @@ dalam radius tertentu. Biasanya ini hanya ada di platform WebGIS. Di sinilah nil
 
 ```
 ┌──────────────────────────────────────────────────────────────┬───────────────────────────┐
-│ [logo JRP] Vazza Living at Graha Raya     [Cari lokasi ...]  │  PROYEK │ SEKITAR │ ALAT  │
+│ [logo JRP] Vazza Living at Graha Raya  [Cari fasilitas]      │ FASILITAS│LINGKUNGAN│PROYEK│
 ├──────────────────────────────────────────────────────────────┼───────────────────────────┤
 │                                                              │ ┌───────────────────────┐ │
-│                   PETA (Leaflet)                             │ │ Demografi             │ │
-│                                                              │ │ Kel. Pakujaya         │ │
-│        · · POI · ·    ╭───────────╮                          │ │ Penduduk  ...         │ │
-│     ·          · ·   ╱   radius    ╲      [stasiun]          │ └───────────────────────┘ │
-│   [tol]   ·         │   ◉ Vazza    │  ·                      │ ┌───────────────────────┐ │
-│      ·      ·        ╲   1/3/5 km ╱                          │ │ Nilai tanah           │ │
-│          ·             ╰─────────╯     ·                     │ │ ZNT  Rp ... /m²       │ │
-│                                                              │ └───────────────────────┘ │
-│  [Lapisan ▾] [Radius 1 · 3 · 5 km] [Peta dasar ▾]            │ ┌───────────────────────┐ │
-│                                      skala | atribusi OSM    │ │ Kerawanan bencana  ▸  │ │
+│                   PETA (Leaflet)                             │ │ Fasilitas terdekat    │ │
+│                                                              │ │ SD      0,8 km  3 mnt │ │
+│      [SD]    ╭─────────── 2 km ───────────╮                  │ │ RS      2,1 km  6 mnt │ │
+│     ·       ╱    ╭─────── 1 km ───────╮    ╲    [KRL]        │ │ KRL     4,3 km 12 mnt │ │
+│  [tol] ·───│─────│──── ◉ Vazza ────────│────│── garis jarak  │ └───────────────────────┘ │
+│     ·       ╲    ╰────── 500 m ───────╯    ╱                 │ ┌───────────────────────┐ │
+│      [RS]    ╰────────────────────────────╯   [pasar]        │ │ Jumlah dalam 2 km     │ │
+│                                                              │ │ Pendidikan ████   14  │ │
+│                                                              │ │ Kesehatan  ██      8  │ │
+│  [Lapisan ▾] [Cincin 500 m · 1 · 2 · 5 km] [Peta dasar ▾]    │ │ Ibadah     ███    11  │ │
+│                                       skala | atribusi OSM   │ └───────────────────────┘ │
 └──────────────────────────────────────────────────────────────┴───────────────────────────┘
 ```
 
@@ -89,7 +93,7 @@ dalam radius tertentu. Biasanya ini hanya ada di platform WebGIS. Di sinilah nil
 │                      │
 ├──────────────────────┤  ← lembar bawah (bottom sheet) bisa ditarik
 │ ━━━━                 │
-│ PROYEK SEKITAR ALAT  │
+│ FASILITAS LINGK. ... │
 │ [kartu ringkas ...]  │
 └──────────────────────┘
 │ [WhatsApp sales]     │  ← tombol tetap di bawah
@@ -97,49 +101,71 @@ dalam radius tertentu. Biasanya ini hanya ada di platform WebGIS. Di sinilah nil
 
 ## 6. Isi panel
 
-### Tab PROYEK (jualan rumahnya)
-1. **Ringkasan cluster:** nama, pengembang, alamat, foto utama, tombol "Jadwalkan kunjungan".
-2. **Tipe unit:** kartu per tipe (LT/LB, kamar, harga mulai, cicilan mulai). Klik kartu membuka detail dan denah.
-3. **Rumah contoh 3D:** model-viewer dengan label bernomor (atap, carport, taman), tombol AR di HP. Model dari pemotretan
-   drone yang diolah Agisoft Metashape, sama seperti yang sudah jalan di versi sekarang.
-4. **Siteplan di peta:** gambar siteplan ditumpuk tepat di atas peta (georeferensi), tiap kavling berwarna sesuai status.
-5. **Simulasi KPR:** harga, uang muka, tenor, bunga, hasil cicilan per bulan. Diberi catatan bahwa angka hanya ilustrasi.
+### Tab FASILITAS (analisis utama: radius ke fasilitas publik)
+Pusat analisis dikunci di Vazza Living. Peta menampilkan **cincin radius bertingkat** (500 m, 1 km, 2 km, 5 km)
+dan titik fasilitas publik berwarna sesuai kategori.
 
-### Tab SEKITAR (jualan lokasinya, gaya analisis radius)
-Semua kartu dihitung untuk **lingkaran radius yang aktif** (1, 3, atau 5 km) dan bisa dipindah dengan klik titik lain di peta
-supaya pengunjung bisa membandingkan dengan lokasi lain.
+| Kategori | Contoh isi |
+|---|---|
+| Transportasi | gerbang tol, stasiun KRL, halte TransJakarta, titik shuttle |
+| Pendidikan | TK, SD, SMP, SMA, perguruan tinggi |
+| Kesehatan | rumah sakit, puskesmas, klinik, apotek |
+| Ibadah | masjid, gereja, pura, vihara |
+| Belanja dan kebutuhan harian | pasar, pusat belanja, supermarket, minimarket |
+| Layanan publik | kantor kelurahan/kecamatan, polsek, pemadam kebakaran, kantor pos |
+| Ruang terbuka dan olahraga | taman, lapangan, jogging track |
 
+Isi panel:
+1. **Fasilitas terdekat per kategori:** nama, jarak garis lurus, dan jarak tempuh lewat jalan beserta perkiraan waktu
+   berkendara. Klik satu baris menggambar garis atau rute dari Vazza Living ke fasilitas itu di peta.
+2. **Jumlah fasilitas per cincin radius:** batang horizontal per kategori (gaya panel Point of Interest pada tangkapan layar).
+   Ganti cincin aktif, angka ikut berubah.
+3. **Daftar lengkap:** bisa disaring per kategori dan diurutkan dari yang terdekat.
+4. **Ringkasan satu kalimat** yang dibuat otomatis, misalnya "Dalam radius 2 km terdapat 14 sekolah dan 3 fasilitas kesehatan".
+   Kalimat ini bisa langsung dipakai sales.
+
+Catatan metode: jarak garis lurus dihitung di browser (rumus haversine). Jarak dan waktu tempuh lewat jalan dihitung
+**sekali** saat menyiapkan data (analisis jaringan jalan OSM, misalnya di QGIS), lalu disimpan, supaya web tidak bergantung
+pada layanan rute pihak lain saat dibuka. Waktu tempuh diberi label "perkiraan, kondisi lalu lintas tidak dihitung".
+
+### Tab LINGKUNGAN (konteks pendukung)
 | Kartu | Isi | Sumber data |
 |---|---|---|
 | Demografi | jumlah penduduk dan kepadatan kecamatan/kelurahan yang tersentuh radius | BPS Kota Tangerang Selatan (Kecamatan Dalam Angka) |
 | Nilai tanah | kisaran Zona Nilai Tanah dan median harga listing sekitar per m² | Bhumi ATR/BPN (dibaca manual, ada disclaimer) dan data listing yang dikumpulkan saat magang |
-| Point of Interest | jumlah per kategori dengan batang horizontal (sekolah, RS, belanja, ibadah, transportasi, kuliner) | OpenStreetMap, wajib mencantumkan atribusi |
 | Kerawanan bencana | tingkat bahaya banjir, longsor dengan legenda 5 kelas | inaRISK BNPB |
-| Aksesibilitas | waktu tempuh ke tol, stasiun KRL, RS, sekolah, mal terdekat | Dihitung dari jaringan jalan OSM |
 | Lahan dari udara | ortomosaik dan DEM hasil drone | Pemotretan sendiri, olah Metashape |
 
-### Tab ALAT
-- Ubah radius, pindah titik analisis, bandingkan dua titik berdampingan.
-- Unduh ringkasan lokasi (PDF satu halaman) untuk dibawa calon pembeli.
+### Tab PROYEK (rumahnya)
+1. **Ringkasan cluster:** Vazza Living, dikelola PT Jaya Real Property, alamat, foto utama, tombol "Jadwalkan kunjungan" dan WhatsApp sales.
+2. **Tipe unit:** kartu per tipe (LT/LB, jumlah kamar, harga mulai bila diizinkan JRP).
+3. **Rumah contoh 3D:** model-viewer dengan label bernomor (atap, carport, taman), tombol AR di HP. Model dari pemotretan
+   drone yang diolah Agisoft Metashape, sama seperti yang sudah jalan di versi sekarang.
+
+### Alat kecil (tombol di peta, bukan tab)
+- Pilih cincin radius aktif dan saring kategori fasilitas.
+- Unduh ringkasan jarak fasilitas (PDF satu halaman) untuk dibawa calon pembeli.
 - Mode presentasi untuk sales: layar penuh, tanpa menu, tombol besar.
 
 ## 7. Lapisan peta
 
 | Lapisan | Bentuk | Bawaan |
 |---|---|---|
-| Titik Vazza Living + lingkaran radius | titik + poligon | menyala |
-| Siteplan dengan status unit | gambar + poligon kavling | menyala saat zoom dekat |
-| POI per kategori | titik berwarna, dikelompokkan saat zoom jauh | menyala |
+| Titik Vazza Living + cincin radius 500 m, 1, 2, 5 km | titik + poligon | menyala |
+| Fasilitas publik per kategori | titik berwarna, dikelompokkan saat zoom jauh | menyala |
+| Garis/rute ke fasilitas terpilih | garis | muncul saat baris fasilitas diklik |
 | Bahaya banjir | poligon/raster 5 kelas, transparan | mati |
 | Zona nilai tanah / grid harga | poligon berwarna (choropleth) | mati |
 | Ortomosaik dan DEM drone | raster | mati |
-| Rute akses utama (tol, stasiun, shuttle) | garis | mati |
+| Jalan utama ke tol dan stasiun | garis | mati |
 
 ## 8. Sumber data dan catatan kejujuran
 
 | Data | Status | Catatan |
 |---|---|---|
-| Tipe unit, harga, siteplan, status unit | **minta JRP** | Data listing publik hanya untuk dummy sementara |
+| Tipe unit, harga, foto, logo | **minta JRP** | Data listing publik hanya untuk dummy sementara |
+| Fasilitas publik | OSM + cek lapangan | Dilengkapi survei saat magang (nama, koordinat, kategori), karena data OSM bisa kurang lengkap |
+| Jarak tempuh lewat jalan | dihitung sendiri | Analisis jaringan jalan OSM, disimpan sebagai tabel jarak |
 | BPS Kota Tangerang Selatan | tersedia publik | Tingkat kecamatan, ada tahun terbitnya, cantumkan |
 | OpenStreetMap POI | tersedia publik | Lisensi ODbL, wajib atribusi "© OpenStreetMap contributors". Kelengkapan POI di Indonesia tidak merata, perlu dicek lapangan |
 | inaRISK BNPB | tersedia, akses teknis perlu diuji | Panduan BNPB menyebut layanan ArcGIS REST di inarisk.bnpb.go.id ([materi BNPB di ITS](https://www.its.ac.id/tgeofisika/wp-content/uploads/sites/33/2024/03/Materi-Kuliah-Tamu-Teknik-Geofisika-ITS_Pengenalan-inaRISK_23Maret2024.pdf)). Bila tidak bisa dipanggil langsung, ekspor sekali lalu simpan sebagai lapisan sendiri |
@@ -163,25 +189,31 @@ Prinsip: setiap kartu menampilkan **sumber dan tahun data** di bagian bawahnya. 
 | Bagian | Nasib |
 |---|---|
 | Leaflet, Chart.js, model-viewer (lokal, tanpa CDN) | dipakai lagi |
-| Viewer 3D dengan label bernomor dan AR | dipakai lagi, dipindah ke tab PROYEK |
+| Viewer 3D dengan label bernomor dan AR | dipakai lagi di tab PROYEK |
 | Lapisan ortomosaik dan DEM | dipakai lagi |
-| Backend Vercel + Supabase + admin | dipakai lagi, tabel baru: unit, POI, zona bencana, kartu demografi |
+| Backend Vercel + Supabase + admin | dipakai lagi, tabel baru: fasilitas publik, tipe unit, zona bencana, kartu demografi |
 | Artikel panjang (latar, analisis, penutup) | dipindah ke halaman "Tentang analisis" terpisah, supaya halaman utama fokus ke peta |
 | Grid heksagon harga Bintaro | jadi salah satu lapisan nilai tanah, opsional |
 
 ## 11. Tahap eksekusi (usulan)
 
-1. **Wireframe interaktif statis**: peta + panel tiga tab dengan data dummy, untuk disetujui pembimbing dan JRP.
-2. **Data lingkungan**: kumpulkan BPS, POI OSM, bahaya banjir inaRISK, kisaran ZNT. Simpan sebagai GeoJSON.
-3. **Analisis radius di browser**: hitung isi kartu dari titik dan radius (Turf.js atau hitungan sederhana jarak).
-4. **Tab PROYEK**: tipe unit, 3D, siteplan, simulasi KPR.
-5. **Admin**: menu baru untuk unit, status kavling, POI, dan kartu sumber data.
+1. **Wireframe interaktif statis**: peta + cincin radius + panel tiga tab dengan data dummy, untuk disetujui pembimbing dan JRP.
+2. **Data fasilitas publik**: tarik dari OSM, cek dan lengkapi lewat survei, hitung jarak garis lurus dan jarak tempuh.
+3. **Data lingkungan**: BPS, bahaya banjir inaRISK, kisaran ZNT. Simpan sebagai GeoJSON.
+4. **Tab PROYEK**: tipe unit dan rumah contoh 3D.
+5. **Admin**: menu baru untuk fasilitas publik, tipe unit, dan kartu sumber data.
 6. **Uji di HP dan uji pengguna kecil** (5 orang cukup) sebelum presentasi akhir.
 
-## 12. Keputusan yang perlu diambil
+## 12. Keputusan
 
-1. Penulisan resmi nama cluster dan izin memakai logo/foto/harga dari JRP.
-2. Radius bawaan: 1 km, 3 km, atau 5 km.
-3. Apakah titik analisis boleh dipindah bebas oleh pengunjung atau dikunci di Vazza Living saja.
-4. Apakah data harga grid Bintaro versi sekarang tetap ditampilkan.
-5. Apakah ada data status unit (tersedia/terjual) yang boleh dibuka ke publik.
+Sudah diputuskan:
+- Siteplan dan simulasi KPR **tidak** dibuat.
+- Analisis utama adalah **radius ke fasilitas publik**, berpusat di Vazza Living.
+- Vazza Living dikelola PT Jaya Real Property.
+
+Masih perlu diputuskan:
+1. Penulisan resmi nama cluster dan izin memakai logo, foto, dan harga dari JRP.
+2. Cincin radius yang dipakai (usulan: 500 m, 1 km, 2 km, 5 km) dan cincin aktif saat web dibuka.
+3. Kategori fasilitas publik final (usulan di bagian 6).
+4. Jarak yang ditonjolkan: garis lurus saja, atau garis lurus + jarak tempuh lewat jalan.
+5. Apakah grid harga Bintaro versi sekarang tetap ditampilkan sebagai lapisan nilai tanah.
