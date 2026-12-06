@@ -172,3 +172,20 @@ label.btn { cursor: pointer; }
 .tiff-status--busy { background: #fff7e0; color: #7a4f00; }
 .tiff-status--ok { background: #e7f6f1; color: #0f5132; }
 .tiff-status--err { background: #fdecea; color: #b42318; }
+
+/* menu Vazza */
+.card__row { display: flex; flex-wrap: wrap; gap: .8rem; justify-content: space-between; align-items: flex-start; margin-bottom: .4rem; }
+.card__title { margin: 0 0 .6rem; font-size: 1.05rem; }
+.card__row .card__title { margin: 0; }
+#form-vazza { margin-top: .2rem; }
+.osm-status { margin: .2rem 0 .8rem; font-size: .85rem; color: var(--ink-2, #475569); }
+.osm-status--busy { color: #7a4f00; }
+.osm-status--err { color: #b42318; font-weight: 600; }
+.badge--osm { background: #e0ecff; color: #1d4ed8; }
+.badge--survei { background: #e7f6f1; color: #0f5132; }
+.badge--brosur { background: #fff4d6; color: #7a4f00; }
+.badge--ok { background: #e7f6f1; color: #0f5132; }
+.badge--off { background: #f1f5f9; color: #475569; }
+tr.is-muted td { opacity: .55; }
+#fs-body td:last-child { white-space: nowrap; }
+#fs-body td:nth-child(5) .badge { margin: 0 .2rem .2rem 0; }

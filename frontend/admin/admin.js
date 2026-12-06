@@ -618,6 +618,166 @@
   $$('[data-close-editor]').forEach((b) => b.addEventListener('click', () => { b.closest('form').hidden = true; setPicking(false); setDrawing(false); }));
 
   // =======================================================
+  // VAZZA: lokasi, wilayah, dan fasilitas publik
+  // =======================================================
+  const KAT_LABEL = { transportasi: 'Transportasi', pendidikan: 'Pendidikan', kesehatan: 'Kesehatan', ibadah: 'Ibadah', belanja: 'Belanja', layanan: 'Layanan publik', ruang: 'Ruang terbuka', keuangan: 'Bank & ATM', spbu: 'SPBU' };
+  const SUMBER_LABEL = { osm: 'OSM', survei: 'Survei', brosur: 'Brosur' };
+  const vz = { set: null, all: [], q: '', kat: '', filter: '', page: 0, size: 20, editing: null, pusat: null };
+  const formV = $('#form-vazza');
+  let pickerV;
+  const jarakM = (a, b) => {
+    const r = Math.PI / 180, x = Math.sin(((b[0] - a[0]) * r) / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(((b[1] - a[1]) * r) / 2) ** 2;
+    return 2 * 6371008.8 * Math.asin(Math.sqrt(x));
+  };
+  const fmtM = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} km`);
+  const fmtTglId = (t) => { const d = new Date(`${t}T00:00:00`); return Number.isNaN(+d) ? t : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }); };
+
+  function osmStatus(meta) {
+    $('#osm-status').innerHTML = meta
+      ? `Data OSM terakhir diambil <b>${esc(fmtTglId(meta.diambil))}</b>, ${Number(meta.jumlah).toLocaleString('id-ID')} titik dalam radius ${(meta.radius_m / 1000).toLocaleString('id-ID')} km${meta.server ? ` (${esc(meta.server)})` : ''}.`
+      : 'Data OSM belum pernah diambil.';
+  }
+  async function loadVazza() {
+    const d = await api('GET', '/vazza');
+    vz.set = d.pengaturan; vz.all = d.fasilitas;
+    vz.pusat = [d.pengaturan.pusat.lat, d.pengaturan.pusat.lng];
+    const s = d.pengaturan, w = s.wilayah || {}, g = s.demografi || {};
+    const val = { nama: s.nama, lat: s.pusat.lat, lng: s.pusat.lng, kota: w.kota, kecamatan: w.kecamatan, kelurahan: w.kelurahan, sumber_wilayah: w.sumber,
+      penduduk: g.penduduk != null ? Number(g.penduduk).toLocaleString('id-ID') : '', kepadatan: g.kepadatan != null ? Number(g.kepadatan).toLocaleString('id-ID') : '',
+      usia_produktif: g.usia_produktif, tahun: g.tahun, sumber_demografi: g.sumber, radius_osm: s.radius_osm };
+    Object.entries(val).forEach(([k, v]) => { formV[k].value = v ?? ''; });
+    if (!pickerV) {
+      pickerV = makePicker($('#vazza-picker'), (lat, lng) => { formV.lat.value = r6(lat); formV.lng.value = r6(lng); });
+      bindLatLng(formV, pickerV);
+    }
+    pickerV.refresh();
+    setTimeout(() => pickerV.set(s.pusat.lat, s.pusat.lng), 80);
+    $('#fs-kat').innerHTML = '<option value="">Semua kategori</option>' + d.kategori.map((k) => `<option value="${k}">${KAT_LABEL[k] || k}</option>`).join('');
+    $('#fs-kat').value = vz.kat;
+    $('#form-fs').kategori.innerHTML = d.kategori.map((k) => `<option value="${k}">${KAT_LABEL[k] || k}</option>`).join('');
+    $('#fs-tipe-list').innerHTML = [...new Set(vz.all.map((f) => f.type))].sort().map((t) => `<option value="${esc(t)}">`).join('');
+    osmStatus(d.osm);
+    renderFs();
+  }
+  loaders.vazza = () => loadVazza().catch(fail($('#vazza-error')));
+
+  formV.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(formV));
+    $('#vazza-error').textContent = '';
+    try {
+      await api('PUT', '/vazza', {
+        nama: f.nama, pusat: { lat: f.lat, lng: f.lng }, radius_osm: f.radius_osm,
+        wilayah: { kota: f.kota, kecamatan: f.kecamatan, kelurahan: f.kelurahan, sumber: f.sumber_wilayah },
+        demografi: { penduduk: f.penduduk, kepadatan: f.kepadatan, usia_produktif: f.usia_produktif, tahun: f.tahun, sumber: f.sumber_demografi },
+      });
+      toast('Lokasi dan wilayah disimpan.');
+      loadVazza();
+    } catch (err) { $('#vazza-error').textContent = err.message; }
+  });
+
+  function renderFs() {
+    const q = vz.q.toLowerCase();
+    const cek = {
+      osm: (f) => f.sumber === 'osm', survei: (f) => f.sumber === 'survei', 'tanpa-nama': (f) => /tanpa nama di OSM/.test(f.nama),
+      'belum-cek': (f) => !f.terverifikasi, sembunyi: (f) => !f.tampil,
+    }[vz.filter] || (() => true);
+    const rows = vz.all.filter((f) => (!vz.kat || f.cat === vz.kat) && cek(f) && (!q || `${f.nama} ${f.type}`.toLowerCase().includes(q)));
+    const pages = Math.max(1, Math.ceil(rows.length / vz.size));
+    vz.page = Math.min(vz.page, pages - 1);
+    const slice = rows.slice(vz.page * vz.size, (vz.page + 1) * vz.size);
+    $('#fs-body').innerHTML = slice.map((f) => `
+      <tr class="${f.tampil ? '' : 'is-muted'}">
+        <td>${esc(f.nama)}${f.disunting ? ' <span class="badge">disunting</span>' : ''}</td>
+        <td>${esc(KAT_LABEL[f.cat] || f.cat)}<br><span class="muted small">${esc(f.type)}</span></td>
+        <td><span class="badge badge--${esc(f.sumber)}">${SUMBER_LABEL[f.sumber] || esc(f.sumber)}</span></td>
+        <td class="num">${vz.pusat ? fmtM(jarakM(vz.pusat, [f.lat, f.lng])) : '-'}</td>
+        <td>${f.tampil ? '' : '<span class="badge badge--off">disembunyikan</span> '}${f.terverifikasi ? '<span class="badge badge--ok">terverifikasi</span>' : '<span class="muted small">belum dicek</span>'}</td>
+        <td><button class="icon-btn" data-edit="${esc(f.id)}">Ubah</button> <button class="icon-btn" data-toggle="${esc(f.id)}">${f.tampil ? 'Sembunyikan' : 'Tampilkan'}</button>${f.sumber === 'osm' ? '' : ` <button class="icon-btn icon-btn--danger" data-del="${esc(f.id)}">Hapus</button>`}</td>
+      </tr>`).join('') || '<tr><td colspan="6" class="muted">Tidak ada fasilitas yang cocok.</td></tr>';
+    const tampil = vz.all.filter((f) => f.tampil).length, survei = vz.all.filter((f) => f.sumber === 'survei').length;
+    $('#fs-count').textContent = `${vz.all.length.toLocaleString('id-ID')} fasilitas, ${tampil.toLocaleString('id-ID')} tampil di peta, ${survei.toLocaleString('id-ID')} hasil survei`;
+    $('#fs-info').textContent = `${rows.length ? vz.page * vz.size + 1 : 0}–${vz.page * vz.size + slice.length} dari ${rows.length}`;
+    $('#fs-prev').disabled = vz.page === 0; $('#fs-next').disabled = vz.page >= pages - 1;
+  }
+  let debF;
+  $('#fs-search').addEventListener('input', (e) => { clearTimeout(debF); debF = setTimeout(() => { vz.q = e.target.value; vz.page = 0; renderFs(); }, 150); });
+  $('#fs-kat').addEventListener('change', (e) => { vz.kat = e.target.value; vz.page = 0; renderFs(); });
+  $('#fs-filter').addEventListener('change', (e) => { vz.filter = e.target.value; vz.page = 0; renderFs(); });
+  $('#fs-prev').addEventListener('click', () => { vz.page--; renderFs(); });
+  $('#fs-next').addEventListener('click', () => { vz.page++; renderFs(); });
+
+  const dlgF = $('#dlg-fs'), formF = $('#form-fs');
+  let pickerF;
+  const bodyOf = (f, patch = {}) => ({ kategori: f.cat, tipe: f.type, nama: f.nama, lat: f.lat, lng: f.lng, catatan: f.catatan, tampil: f.tampil, terverifikasi: f.terverifikasi, ...patch });
+  function openFs(f) {
+    vz.editing = f ? f.id : null;
+    formF.reset();
+    $('#fs-error').textContent = '';
+    $('#fs-form-title').textContent = f ? 'Ubah fasilitas' : 'Tambah hasil survei';
+    const note = $('#fs-osm-note');
+    note.hidden = !(f && f.sumber === 'osm');
+    if (f && f.sumber === 'osm') {
+      note.innerHTML = `Titik ini dari OpenStreetMap (<a href="https://www.openstreetmap.org/${esc(f.osm)}" target="_blank" rel="noopener">${esc(f.osm)}</a>). Setelah diubah di sini, titik ini tidak lagi ditimpa saat "Perbarui dari OSM".`;
+    }
+    if (f) {
+      Object.entries(bodyOf(f)).forEach(([k, v]) => { if (!formF[k]) return; if (formF[k].type === 'checkbox') formF[k].checked = !!v; else formF[k].value = v ?? ''; });
+      if (/tanpa nama di OSM/.test(f.nama)) formF.nama.value = '';
+    } else if (vz.pusat) { formF.lat.value = vz.pusat[0]; formF.lng.value = vz.pusat[1]; }
+    dlgF.showModal();
+    if (!pickerF) {
+      pickerF = makePicker($('#fs-picker'), (lat, lng) => { formF.lat.value = r6(lat); formF.lng.value = r6(lng); });
+      bindLatLng(formF, pickerF);
+    }
+    pickerF.refresh();
+    setTimeout(() => pickerF.set(parseFloat(formF.lat.value), parseFloat(formF.lng.value)), 80);
+  }
+  $('#btn-add-fs').addEventListener('click', () => openFs(null));
+  $('#fs-body').addEventListener('click', async (e) => {
+    const ed = e.target.closest('[data-edit]'), tg = e.target.closest('[data-toggle]'), del = e.target.closest('[data-del]');
+    const find = (id) => vz.all.find((f) => f.id === id);
+    try {
+      if (ed) openFs(find(ed.dataset.edit));
+      if (tg) {
+        const f = find(tg.dataset.toggle);
+        await api('PUT', `/vazza/fasilitas/${encodeURIComponent(f.id)}`, bodyOf(f, { tampil: !f.tampil }));
+        toast(f.tampil ? `${f.nama} disembunyikan dari peta.` : `${f.nama} tampil lagi di peta.`);
+        loadVazza();
+      }
+      if (del && confirm(`Hapus ${find(del.dataset.del).nama}?`)) {
+        await api('DELETE', `/vazza/fasilitas/${encodeURIComponent(del.dataset.del)}`);
+        toast('Fasilitas dihapus.'); loadVazza();
+      }
+    } catch (err) { fail()(err); }
+  });
+  formF.addEventListener('submit', async (e) => {
+    if (e.submitter?.value !== 'save') return;
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(formF));
+    const body = { ...f, tampil: formF.tampil.checked, terverifikasi: formF.terverifikasi.checked };
+    try {
+      if (vz.editing) await api('PUT', `/vazza/fasilitas/${encodeURIComponent(vz.editing)}`, body);
+      else await api('POST', '/vazza/fasilitas', body);
+      dlgF.close(); toast('Fasilitas disimpan.'); loadVazza();
+    } catch (err) { $('#fs-error').textContent = err.message; }
+  });
+
+  $('#btn-osm').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    if (!confirm('Ambil ulang fasilitas dari OpenStreetMap di sekitar titik pusat? Titik yang sudah kamu ubah dan hasil survei tidak akan ditimpa. Proses ini bisa sampai satu menit.')) return;
+    btn.disabled = true;
+    $('#osm-status').innerHTML = '<span class="osm-status--busy">Mengambil data dari OpenStreetMap, tunggu sebentar...</span>';
+    try {
+      const r = await api('POST', '/vazza/osm');
+      toast(`OSM: ${r.jumlah} titik, ${r.diperbarui} diperbarui, ${r.dihapus} dihapus, ${r.dipertahankan} suntingan dipertahankan.`);
+      await loadVazza();
+    } catch (err) {
+      $('#osm-status').innerHTML = `<span class="osm-status--err">${esc(err.message)}</span>`;
+      toast(err.message, 'err');
+    } finally { btn.disabled = false; }
+  });
+
+  // =======================================================
   // KONTEN ARTIKEL
   // =======================================================
   /** Bidang yang bisa diedit. type: check | line | text | paras | rows | lines */

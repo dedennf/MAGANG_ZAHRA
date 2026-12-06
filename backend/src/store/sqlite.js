@@ -28,6 +28,11 @@ function createSqliteStore() {
     id TEXT PRIMARY KEY, nama TEXT NOT NULL, jenis TEXT NOT NULL CHECK (jenis IN ('ortho','dem')),
     format TEXT NOT NULL CHECK (format IN ('image','tiles')), url TEXT NOT NULL, bounds TEXT NOT NULL,
     tms INTEGER DEFAULT 0, max_zoom INTEGER, legenda TEXT, tanggal TEXT, updated_at TEXT DEFAULT (datetime('now')));
+  CREATE TABLE IF NOT EXISTS fasilitas (
+    id TEXT PRIMARY KEY, kategori TEXT NOT NULL, tipe TEXT NOT NULL, nama TEXT NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL,
+    sumber TEXT NOT NULL CHECK (sumber IN ('osm','survei','brosur')), osm_ref TEXT, catatan TEXT,
+    tampil INTEGER NOT NULL DEFAULT 1, terverifikasi INTEGER NOT NULL DEFAULT 0, disunting INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT DEFAULT (datetime('now')));
   `);
 
   const toDb = (table, row) => COLS[table].map((c) => {
@@ -128,6 +133,18 @@ function createSqliteStore() {
       tx(() => rows.forEach((r) => st.run(...toDb(table, r))));
     },
     async remove(table, id) { check(table); return db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id).changes > 0; },
+    /** Simpan banyak baris dalam satu transaksi. */
+    async bulkUpsert(table, rows) {
+      check(table);
+      const st = db.prepare(upsertSql(table));
+      tx(() => rows.forEach((r) => st.run(...toDb(table, r))));
+      return rows.length;
+    },
+    async removeMany(table, ids) {
+      check(table);
+      const st = db.prepare(`DELETE FROM ${table} WHERE id = ?`);
+      return tx(() => ids.reduce((n, id) => n + st.run(id).changes, 0));
+    },
     async importListings(rows, replace) {
       const st = db.prepare(upsertSql('listings'));
       tx(() => {

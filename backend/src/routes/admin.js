@@ -154,4 +154,20 @@ r.delete('/rasters/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
+// ======================= VAZZA =======================
+const vazza = require('../vazza');
+r.get('/vazza', async (req, res) => res.json({
+  pengaturan: await vazza.getSettings(), osm: await vazza.getOsmMeta(), kategori: vazza.KATEGORI,
+  fasilitas: await vazza.listFasilitas({ semua: true }),
+}));
+r.put('/vazza', async (req, res) => res.json(await vazza.updateSettings(req.body || {})));
+r.post('/vazza/fasilitas', async (req, res) => res.status(201).json(await vazza.saveFasilitas(req.body || {})));
+r.put('/vazza/fasilitas/:id', async (req, res) => res.json(await vazza.saveFasilitas(req.body || {}, req.params.id)));
+r.delete('/vazza/fasilitas/:id', async (req, res) => {
+  if (!(await vazza.deleteFasilitas(req.params.id))) return res.status(404).json({ error: 'Fasilitas tidak ditemukan.' });
+  res.json({ ok: true });
+});
+// ambil ulang dari OpenStreetMap (bisa sampai ~50 detik)
+r.post('/vazza/osm', async (req, res) => res.json(await vazza.refreshFromOsm()));
+
 module.exports = r;

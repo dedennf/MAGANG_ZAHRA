@@ -1,6 +1,7 @@
 /* Prototipe WebGIS Vazza Living: analisis radius ke fasilitas publik. */
-(function () {
+(async function () {
   'use strict';
+  await window.VAZZA_READY; // data dari server bila ada (vazza-server.js)
   const D = window.VAZZA;
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -24,12 +25,30 @@
   const LIM = D.RING_LIMIT;
 
   // teks sumber mengikuti data yang sedang dipakai (OSM asli atau contoh)
+  // kartu demografi dari pengaturan admin (bila server tersedia)
+  if (D.WILAYAH || D.DEMOGRAFI) {
+    const w = D.WILAYAH || {}, g = D.DEMOGRAFI || {};
+    const angka = (v, s = '') => (v || v === 0 ? `${Number(v).toLocaleString('id-ID')}${s}` : '<span class="muted">menunggu data BPS</span>');
+    const t = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const rows = [
+      ['Kota', w.kota && t(w.kota)], ['Kecamatan', w.kecamatan && t(w.kecamatan)], ['Kelurahan', w.kelurahan && t(w.kelurahan)],
+      ['Jumlah penduduk kelurahan', angka(g.penduduk, ' jiwa')], ['Kepadatan', angka(g.kepadatan, ' jiwa/km²')],
+      g.usia_produktif != null && ['Usia produktif (15 sampai 64)', `${Number(g.usia_produktif).toLocaleString('id-ID')}%`],
+    ].filter((r) => r && r[1]);
+    document.getElementById('demografi').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+    const lengkap = g.penduduk != null && g.kepadatan != null;
+    document.getElementById('demografi-tag').textContent = lengkap ? (g.tahun ? `data ${g.tahun}` : 'tersedia') : 'belum lengkap';
+    document.getElementById('demografi-tag').classList.toggle('tag--ok', lengkap);
+    document.getElementById('demografi-note').textContent = [w.sumber && `Wilayah: ${w.sumber}.`, g.sumber && `Penduduk: ${g.sumber}${g.tahun ? ` (${g.tahun})` : ''}.`].filter(Boolean).join(' ');
+  }
+
   const SRC = D.SUMBER_FASILITAS;
   if (SRC) {
     const tgl = new Date(`${SRC.diambil}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
     document.getElementById('src-fasilitas').textContent = `Sumber fasilitas: OpenStreetMap (© OpenStreetMap contributors, ODbL), diambil ${tgl}, ${SRC.jumlah.toLocaleString('id-ID')} titik dalam radius ${SRC.radius_m / 1000} km. Kelengkapan data OSM perlu dicek di lapangan.`;
     document.getElementById('about-src-fasilitas').textContent = `OpenStreetMap via Overpass API, diambil ${tgl} (lisensi ODbL)`;
     document.getElementById('about-batas-data').textContent = 'Fasilitas berasal dari OpenStreetMap, sehingga tempat yang belum dipetakan relawan OSM tidak muncul.';
+    if (D.JUMLAH_SURVEI) document.getElementById('src-fasilitas').textContent += ` Termasuk ${D.JUMLAH_SURVEI.toLocaleString('id-ID')} titik hasil survei lapangan.`;
     const pill = document.querySelector('.proto-pill');
     pill.textContent = 'Data OSM';
     pill.title = `Fasilitas dari OpenStreetMap (${tgl}). Data demografi dan bencana masih contoh.`;

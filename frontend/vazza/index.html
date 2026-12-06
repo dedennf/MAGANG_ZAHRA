@@ -184,15 +184,15 @@
         <!-- ---------- TAB LINGKUNGAN ---------- -->
         <section role="tabpanel" id="p-lingkungan" aria-labelledby="tab-lingkungan" hidden>
           <div class="card">
-            <div class="card__head"><h2><span class="dot dot--teal"></span>Demografi</h2><span class="tag">belum lengkap</span></div>
-            <dl class="kv">
+            <div class="card__head"><h2><span class="dot dot--teal"></span>Demografi</h2><span class="tag" id="demografi-tag">belum lengkap</span></div>
+            <dl class="kv" id="demografi">
               <div><dt>Kota</dt><dd>Tangerang Selatan</dd></div>
               <div><dt>Kecamatan</dt><dd>Pondok Aren</dd></div>
               <div><dt>Kelurahan</dt><dd>Pondok Kacang Barat</dd></div>
               <div><dt>Jumlah penduduk kelurahan</dt><dd class="muted">menunggu data BPS</dd></div>
               <div><dt>Kepadatan</dt><dd class="muted">menunggu data BPS</dd></div>
             </dl>
-            <p class="note">Wilayah administratif dari batas wilayah OpenStreetMap, perlu dicocokkan dengan data resmi. Angka penduduk diisi dari BPS Kota Tangerang Selatan, Kecamatan Pondok Aren Dalam Angka.</p>
+            <p class="note" id="demografi-note">Wilayah administratif dari batas wilayah OpenStreetMap, perlu dicocokkan dengan data resmi. Angka penduduk diisi dari BPS Kota Tangerang Selatan, Kecamatan Pondok Aren Dalam Angka.</p>
           </div>
 
           <div class="card">
@@ -321,6 +321,7 @@
   <script src="../js/foto-udara.js"></script>
   <script src="fasilitas-osm.js"></script>
   <script src="vazza-data.js"></script>
+  <script src="vazza-server.js"></script>
   <script src="vazza.js"></script>
 </body>
 </html>

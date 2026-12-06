@@ -1,6 +1,7 @@
 /* Halaman rumah contoh 3D: penampil model + daftar bagian rumah. */
-(function () {
+(async function () {
   'use strict';
+  await window.VAZZA_READY; // data dari server bila ada (vazza-server.js)
   const D = window.VAZZA;
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

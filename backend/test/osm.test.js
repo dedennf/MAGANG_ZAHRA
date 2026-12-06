@@ -1,8 +1,9 @@
 'use strict';
-/* Uji pemetaan tag OpenStreetMap ke kategori peta Vazza (scripts/ambil-osm.js). */
+/* Uji pemetaan tag OpenStreetMap ke kategori peta Vazza (backend/src/osm.js). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { classify, QUERY } = require('../../scripts/ambil-osm.js');
+const { classify, buildQuery, toFacilities } = require('../src/osm');
+const QUERY = buildQuery([-6.257708, 106.684198], 5000);
 
 test('tag OSM masuk ke kategori dan tipe yang benar', () => {
   const cek = [
@@ -40,4 +41,18 @@ test('tag OSM masuk ke kategori dan tipe yang benar', () => {
 test('query memakai titik pusat dan radius', () => {
   assert.match(QUERY, /around:5000,-6\.257708,106\.684198/);
   assert.match(QUERY, /out center tags/);
+});
+
+test('balasan Overpass: dobel dibuang, tanpa nama ditandai, urut dari terdekat', () => {
+  const json = { elements: [
+    { type: 'node', id: 1, lat: -6.2600, lon: 106.6842, tags: { amenity: 'place_of_worship', religion: 'muslim', name: 'Masjid Jauh' } },
+    { type: 'node', id: 2, lat: -6.2578, lon: 106.6843, tags: { amenity: 'pharmacy' } },
+    { type: 'way', id: 3, center: { lat: -6.2600, lon: 106.6842 }, tags: { amenity: 'place_of_worship', religion: 'muslim', name: 'Masjid Jauh' } },
+    { type: 'node', id: 4, lat: -6.2580, lon: 106.6850, tags: { highway: 'bus_stop' } },
+    { type: 'node', id: 5, lat: -6.2580, lon: 106.6850, tags: { amenity: 'restaurant', name: 'Warung' } },
+  ] };
+  const out = toFacilities(json, [-6.257708, 106.684198]);
+  assert.deepEqual(out.map((f) => f.id), ['osm-n2', 'osm-n1']);
+  assert.equal(out[0].nama, 'Apotek (tanpa nama di OSM)');
+  assert.equal(out[1].osm, 'node/1');
 });

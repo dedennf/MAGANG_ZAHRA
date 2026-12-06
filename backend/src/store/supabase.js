@@ -167,6 +167,25 @@ function createSupabaseStore({ url, key, bucket, client }) {
         fail(error, `isi awal ${table}`);
       }
     },
+    async bulkUpsert(table, rows) {
+      check(table);
+      const now = new Date().toISOString();
+      for (let i = 0; i < rows.length; i += 500) {
+        const { error } = await sb.from(table).upsert(rows.slice(i, i + 500).map((r) => ({ ...pick(table, r), updated_at: now })), { onConflict: 'id' });
+        fail(error, `simpan ${table}`);
+      }
+      return rows.length;
+    },
+    async removeMany(table, ids) {
+      check(table);
+      let n = 0;
+      for (let i = 0; i < ids.length; i += 200) {
+        const { data, error } = await sb.from(table).delete().in('id', ids.slice(i, i + 200)).select('id');
+        fail(error, `hapus ${table}`);
+        n += data.length;
+      }
+      return n;
+    },
     async remove(table, id) {
       check(table);
       const { data, error } = await sb.from(table).delete().eq('id', id).select('id');
