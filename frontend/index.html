@@ -88,7 +88,7 @@
         <h3>Lapisan peta</h3>
         <label class="switch"><input type="checkbox" data-layer="fasilitas" checked /><span>Fasilitas publik</span></label>
         <label class="switch"><input type="checkbox" data-layer="cincin" checked /><span>Cincin radius</span></label>
-        <label class="switch"><input type="checkbox" data-layer="banjir" /><span>Bahaya banjir <em>(inaRISK, contoh)</em></span></label>
+        <label class="switch"><input type="checkbox" data-layer="banjir" /><span>Bahaya banjir <em>(inaRISK BNPB)</em></span></label>
         <label class="switch is-off" id="sw-ortho"><input type="checkbox" data-raster="ortho" disabled /><span>Foto udara drone <em data-raster-note="ortho">(belum ada data)</em></span></label>
         <label class="switch" id="sw-dem" hidden><input type="checkbox" data-raster="dem" /><span>Elevasi DEM <em data-raster-note="dem"></em></span></label>
         <label class="range" id="raster-opacity" hidden><span>Kepekatan foto udara <b id="raster-opacity-val">100%</b></span><input type="range" min="20" max="100" step="5" value="100" /></label>
@@ -195,18 +195,15 @@
             <p class="note" id="demografi-note">Wilayah administratif dari batas wilayah OpenStreetMap, perlu dicocokkan dengan data resmi. Angka penduduk diisi dari BPS Kota Tangerang Selatan, Kecamatan Pondok Aren Dalam Angka.</p>
           </div>
 
-          <div class="card">
-            <div class="card__head"><h2><span class="dot dot--red"></span>Kerawanan bencana</h2><span class="tag">contoh</span></div>
-            <ul class="risk">
-              <li><span>Bahaya banjir di titik Vazza</span><b class="lvl lvl--2">Rendah</b></li>
-              <li><span>Banjir dalam radius 2 km</span><b>3 area sedang–tinggi</b></li>
-              <li><span>Bahaya longsor</span><b class="lvl lvl--1">Tidak ada</b></li>
-            </ul>
-            <div class="scale" aria-label="Legenda kelas bahaya">
-              <span style="--c:#1a7f37">Sangat rendah</span><span style="--c:#5fb34a">Rendah</span><span style="--c:#f2b632">Sedang</span><span style="--c:#ea6a47">Tinggi</span><span style="--c:#b42318">Sangat tinggi</span>
-            </div>
+          <div class="card" id="card-risk">
+            <div class="card__head"><h2><span class="dot dot--red"></span>Kerawanan bencana</h2><span class="tag" id="risk-tag">inaRISK BNPB</span></div>
+            <p class="risk-lead">Indeks bahaya di titik Vazza Living</p>
+            <ul class="risk" id="risk-titik"></ul>
+            <h3 class="risk-sub">Sebaran bahaya banjir dalam radius <b id="risk-r">2 km</b></h3>
+            <div class="riskbar" id="risk-bar" role="img"></div>
+            <ul class="risk-legend" id="risk-legend"></ul>
             <button class="btn btn--ghost btn--sm" type="button" data-toggle-layer="banjir">Tampilkan bahaya banjir di peta</button>
-            <p class="note">Rencana sumber: inaRISK BNPB.</p>
+            <p class="note" id="risk-note"></p>
           </div>
 
           <div class="card" id="card-drone">
@@ -280,7 +277,7 @@
           <dl class="kv">
             <div><dt>Fasilitas publik</dt><dd id="about-src-fasilitas">OpenStreetMap dan survei lapangan (rencana)</dd></div>
             <div><dt>Demografi</dt><dd>BPS Kota Tangerang Selatan</dd></div>
-            <div><dt>Bahaya banjir</dt><dd>inaRISK BNPB</dd></div>
+            <div><dt>Bahaya bencana</dt><dd>Indeks bahaya inaRISK BNPB (gis.bnpb.go.id), resolusi 100 m</dd></div>
             <div><dt>Foto, denah, brosur</dt><dd>PT Jaya Real Property</dd></div>
             <div><dt>Model 3D dan foto udara</dt><dd>Pemotretan drone, diolah dengan Agisoft Metashape</dd></div>
             <div><dt>Peta dasar</dt><dd>OpenStreetMap, CARTO, Esri (citra Maxar dan Earthstar Geographics)</dd></div>
@@ -321,6 +318,7 @@
   <script src="vendor/geotiff/geotiff.min.js"></script>
   <script src="js/foto-udara.js"></script>
   <script src="js/fasilitas-osm.js"></script>
+  <script src="js/inarisk.js"></script>
   <script src="js/vazza-data.js"></script>
   <script src="js/vazza-server.js"></script>
   <script src="js/vazza.js"></script>

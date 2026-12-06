@@ -121,6 +121,7 @@ r.delete('/rasters/:id', async (req, res) => {
 const vazza = require('../vazza');
 r.get('/vazza', async (req, res) => res.json({
   pengaturan: await vazza.getSettings(), osm: await vazza.getOsmMeta(), kategori: vazza.KATEGORI,
+  inarisk: ringkasInarisk(await vazza.getInarisk()),
   fasilitas: await vazza.listFasilitas({ semua: true }),
 }));
 r.put('/vazza', async (req, res) => res.json(await vazza.updateSettings(req.body || {})));
@@ -132,6 +133,10 @@ r.delete('/vazza/fasilitas/:id', async (req, res) => {
 });
 // ambil ulang dari OpenStreetMap (bisa sampai ~50 detik)
 r.post('/vazza/osm', async (req, res) => res.json(await vazza.refreshFromOsm()));
+
+// cuplikan bahaya inaRISK BNPB: diambil browser admin langsung dari server BNPB, lalu disimpan di sini
+const ringkasInarisk = (d) => (d ? { diambil: d.diambil, cadangan: !!d.cadangan, radius_m: d.radius_m, step_m: d.step_m, pusat: d.pusat, titik: d.titik } : null);
+r.put('/vazza/inarisk', async (req, res) => res.json(ringkasInarisk(await vazza.saveInarisk(req.body))));
 
 // ======================= KONTEN WEBGIS =======================
 const konten = require('../konten');

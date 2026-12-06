@@ -264,6 +264,50 @@ test('Vazza: server OSM tidak bisa dihubungi memberi pesan jelas', async () => {
   assert.match(r.body.error, /tidak bisa dihubungi/);
 });
 
+test('inaRISK: data bawaan tampil, simpan cuplikan dari admin, data rusak ditolak', async () => {
+  const ir = require('../../frontend/js/inarisk-ambil.js');
+  const awal = (await call('GET', '/api/vazza')).body.inarisk;
+  assert.ok(awal && awal.grid && awal.cadangan, 'cuplikan bawaan dari frontend/js/inarisk.js');
+  const pusat = (await call('GET', '/api/admin/vazza')).body.pengaturan.pusat;
+
+  // ambil dari server BNPB tiruan: banjir 0,2 / 0,5 / 0,9 / NoData bergantian, bahaya lain 0,333333343, satu jenis gagal
+  let panggil = 0;
+  const palsu = async (url, opt) => {
+    panggil++;
+    if (/GEMPABUMI/.test(url)) return new Response('error code: 522', { status: 522 });
+    const pts = JSON.parse(new URLSearchParams(String(opt.body)).get('geometry')).points;
+    assert.ok(pts.length <= 1000, 'paling banyak 1000 titik per permintaan');
+    const banjir = /INDEKS_BAHAYA_BANJIR\/ImageServer/.test(url) && pts.length > 1;
+    const val = (i) => (banjir ? ['0.2', '0.5', '0.9', ''][i % 4] : '0.333333343');
+    return new Response(JSON.stringify({ samples: pts.map((p, i) => ({ locationId: i, value: val(i) })) }));
+  };
+  const data = await ir.ambil({ center: [pusat.lat, pusat.lng], radius: 5000, step: 100, fetchImpl: palsu, tries: 1 });
+  assert.ok(panggil >= 8 + 6);
+  assert.equal(data.titik.find((t) => t.id === 'gempabumi').kelas, null, 'jenis yang gagal ditandai');
+  assert.equal(data.titik[0].kelas, 1, '0,333 masuk kelas rendah');
+
+  const r = await call('PUT', '/api/admin/vazza/inarisk', data);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const pub = (await call('GET', '/api/vazza')).body.inarisk;
+  assert.ok(!pub.cadangan);
+  assert.equal(pub.grid.kelas, data.grid.kelas);
+  const hit = {};
+  for (const ch of pub.grid.kelas) if (ch !== ' ') hit[ch] = (hit[ch] || 0) + 1;
+  assert.ok(hit['0'] && hit['1'] && hit['2'] && hit['3'], JSON.stringify(hit));
+
+  // data rusak ditolak, data tersimpan tidak berubah
+  const rusak = (ubah) => { const d = structuredClone(data); ubah(d); return call('PUT', '/api/admin/vazza/inarisk', d); };
+  assert.equal((await rusak((d) => { d.grid.kelas = d.grid.kelas.slice(1); })).status, 400);
+  assert.equal((await rusak((d) => { d.grid.kelas = 'x' + d.grid.kelas.slice(1); })).status, 400);
+  assert.equal((await rusak((d) => { d.titik[2].nilai = 7; })).status, 400);
+  assert.equal((await rusak((d) => { d.pusat = [-6.3, 106.7]; })).status, 400, 'titik pusat lain');
+  assert.equal((await rusak((d) => { d.radius_m = 9000; })).status, 400);
+  assert.equal((await call('GET', '/api/vazza')).body.inarisk.grid.kelas, data.grid.kelas);
+
+  // server BNPB mati: pesan jelas
+  await assert.rejects(ir.ambil({ center: [pusat.lat, pusat.lng], radius: 1000, fetchImpl: async () => new Response('x', { status: 522 }), tries: 1 }), /inaRISK BNPB sedang tidak bisa dihubungi/);
+});
+
 test('ganti password: sesi lama gugur, sesi baru tetap jalan, lalu logout', async () => {
   assert.equal((await call('PUT', '/api/admin/password', { lama: 'salah', baru: 'abcdefgh1' })).status, 400);
   assert.equal((await call('PUT', '/api/admin/password', { lama: 'rahasia-uji-123', baru: 'pendek' })).status, 400);

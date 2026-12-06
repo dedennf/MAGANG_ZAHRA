@@ -69,7 +69,7 @@ server lokal memakai database Supabase yang sama dengan versi online.
 ## Yang bisa diganti lewat halaman admin
 | Menu | Isi |
 |---|---|
-| Lokasi & fasilitas | titik pusat, wilayah, demografi, ambil ulang dari OSM, tambah/ubah/sembunyikan fasilitas hasil survei |
+| Lokasi & fasilitas | titik pusat, wilayah, demografi, ambil ulang dari OSM, perbarui indeks bahaya bencana dari inaRISK BNPB, tambah/ubah/sembunyikan fasilitas hasil survei |
 | Konten WebGIS | judul, subjudul, logo, foto dan deskripsi proyek, tipe unit + denah, tempat dari brosur + foto, teks Tentang |
 | Foto udara | unggah ortomosaik/DEM (GeoTIFF dibaca langsung di browser), batas koordinat, legenda elevasi |
 | Model 3D | unggah .glb dari Metashape, tipe unit, data pemotretan, lokasi, label (klik langsung di model) |
@@ -101,6 +101,8 @@ frontend/                 # web statis (saat build Vercel disalin ke public/)
   js/vazza-server.js      # baca /api/vazza, kembali ke data cadangan bila gagal
   js/vazza-data.js        # kategori, cincin, konten cadangan
   js/fasilitas-osm.js     # fasilitas OSM cadangan (hasil scripts/ambil-osm.js)
+  js/inarisk.js           # cuplikan inaRISK BNPB cadangan (hasil scripts/ambil-inarisk.js)
+  js/inarisk-ambil.js     # pengambil data inaRISK BNPB (dipakai admin, skrip, dan back end)
   js/foto-udara.js        # pembaca GeoTIFF (dipakai peta dan admin)
   assets/ models/         # logo, foto brosur, denah, model contoh
   vendor/                 # Leaflet, geotiff.js, model-viewer (lokal, tanpa CDN)
@@ -113,11 +115,13 @@ backend/
   src/vazza.js            # lokasi, fasilitas, pembaruan OSM
   src/konten.js           # konten halaman WebGIS
   src/osm.js              # kueri Overpass API dan pengelompokan tag OSM
+  src/inarisk.js          # pemeriksa cuplikan inaRISK kiriman admin
   src/store/              # penyimpanan: supabase.js (online) dan sqlite.js (lokal)
   test/                   # tes API
 supabase/schema.sql       # tabel untuk Supabase
 vercel.json               # konfigurasi deploy
 scripts/ambil-osm.js      # ambil ulang fasilitas OSM ke frontend/js/fasilitas-osm.js
+scripts/ambil-inarisk.js  # ambil ulang cuplikan inaRISK BNPB ke frontend/js/inarisk.js
 docs/API_CONTRACT.md      # bentuk data API
 docs/METASHAPE_EXPORT.md  # cara ekspor model 3D, ortomosaik, DEM dari Metashape
 docs/KONSEP_WEBGIS_VAZZA.md

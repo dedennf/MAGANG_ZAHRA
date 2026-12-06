@@ -208,6 +208,27 @@ async function refreshFromOsm({ fetchImpl } = {}) {
   return { ...meta, diperbarui: tulis.length, dihapus: hapus.length, dipertahankan };
 }
 
+// ---------- bahaya bencana inaRISK ----------
+const INARISK_FILE = path.join(FRONTEND_DIR, 'js', 'inarisk.js');
+function readStaticInarisk() {
+  try {
+    const m = fs.readFileSync(INARISK_FILE, 'utf8').match(/window\.VAZZA_INARISK\s*=\s*([\s\S]*?);\s*$/);
+    return m ? { ...JSON.parse(m[1]), cadangan: true } : null;
+  } catch { return null; }
+}
+/** Cuplikan terakhir dari admin, atau file cadangan bawaan. */
+async function getInarisk() {
+  return (await db().getSetting('vazza_inarisk')) || readStaticInarisk();
+}
+/** Simpan cuplikan yang diambil browser admin dari server BNPB (dicek dulu bentuknya). */
+async function saveInarisk(body) {
+  const inarisk = require('./inarisk');
+  const set = await getSettings();
+  const data = inarisk.cleanSnapshot(body, [set.pusat.lat, set.pusat.lng]);
+  await db().setSetting('vazza_inarisk', data);
+  return data;
+}
+
 /** Identitas pembuat (menu Identitas di admin) dalam bentuk yang dipakai halaman. */
 function pembuatDari(id) {
   return {
@@ -228,11 +249,12 @@ async function getPublic() {
   try { [fasilitas, sumber] = [await listFasilitas(), await getOsmMeta()]; } catch (e) {
     if (!e.expose) console.error('[WebGIS Vazza] Fasilitas belum bisa dibaca:', e.message);
   }
-  return { meta: { osm: sumber, jumlah: fasilitas.length }, pengaturan, konten: kontenWeb, pembuat: pembuatDari(identitas), fasilitas };
+  const inarisk = await getInarisk().catch(() => readStaticInarisk());
+  return { meta: { osm: sumber, jumlah: fasilitas.length }, pengaturan, konten: kontenWeb, pembuat: pembuatDari(identitas), inarisk, fasilitas };
 }
 
 module.exports = {
   KATEGORI, DEFAULT_VAZZA, ValidationError, cleanSettings, cleanFasilitas,
   ensureVazza, getSettings, updateSettings, getOsmMeta, listFasilitas, getFasilitas, saveFasilitas, deleteFasilitas,
-  refreshFromOsm, getPublic,
+  refreshFromOsm, getPublic, getInarisk, saveInarisk,
 };

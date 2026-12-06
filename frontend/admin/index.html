@@ -21,7 +21,7 @@
         </span>
       </div>
       <h1>Masuk Admin</h1>
-      <p class="muted">Kelola data web GeoProperti.</p>
+      <p class="muted">Kelola isi WebGIS Vazza Living.</p>
       <label class="f"><span>Username</span><input name="username" autocomplete="username" required /></label>
       <label class="f"><span>Password</span><input name="password" type="password" autocomplete="current-password" required /></label>
       <p class="form-error" id="login-error" role="alert"></p>
@@ -259,6 +259,15 @@ npm start</pre>
 
         <div class="card">
           <div class="card__row">
+            <div><h2 class="card__title">Bahaya bencana (inaRISK BNPB)</h2><p class="muted small" id="ir-status"></p></div>
+            <div class="tab__actions"><button class="btn btn--ghost btn--sm" type="button" id="btn-inarisk">Perbarui dari inaRISK</button></div>
+          </div>
+          <ul class="ir-list" id="ir-list"></ul>
+          <p class="muted small">Yang diambil: grid indeks bahaya banjir per 100 m dalam radius ambil OSM (paling jauh 5 km), dan indeks enam jenis bahaya di titik pusat. Kelas: rendah 0 sampai 0,333, sedang 0,334 sampai 0,666, tinggi 0,667 sampai 1. Setelah titik pusat dipindah, tekan tombol ini lagi.</p>
+        </div>
+
+        <div class="card">
+          <div class="card__row">
             <div><h2 class="card__title">Fasilitas publik</h2><p class="muted small" id="fs-count"></p></div>
             <div class="tab__actions">
               <button class="btn btn--ghost btn--sm" type="button" id="btn-osm">Perbarui dari OSM</button>
@@ -404,6 +413,7 @@ npm start</pre>
   <script src="../vendor/model-viewer/model-viewer-umd.min.js"></script>
   <script src="../vendor/geotiff/geotiff.min.js"></script>
   <script src="../js/foto-udara.js"></script>
+  <script src="../js/inarisk-ambil.js"></script>
   <script src="admin.js"></script>
 </body>
 </html>

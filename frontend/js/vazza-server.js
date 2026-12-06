@@ -21,6 +21,7 @@
       D.DEMOGRAFI = p.demografi || null;
       if (j.konten) D.KONTEN = j.konten;
       if (j.pembuat) D.PEMBUAT = j.pembuat;
+      if (j.inarisk && j.inarisk.grid) D.INARISK = j.inarisk;
       if (Array.isArray(j.fasilitas) && j.fasilitas.length) {
         D.FACILITIES = j.fasilitas;
         const osm = j.meta && j.meta.osm;

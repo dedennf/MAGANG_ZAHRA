@@ -508,6 +508,7 @@
     const d = await api('GET', '/vazza');
     vz.set = d.pengaturan; vz.all = d.fasilitas;
     vz.pusat = [d.pengaturan.pusat.lat, d.pengaturan.pusat.lng];
+    renderInarisk(d.inarisk);
     const s = d.pengaturan, w = s.wilayah || {}, g = s.demografi || {};
     const val = { nama: s.nama, lat: s.pusat.lat, lng: s.pusat.lng, kota: w.kota, kecamatan: w.kecamatan, kelurahan: w.kelurahan, sumber_wilayah: w.sumber,
       penduduk: g.penduduk != null ? Number(g.penduduk).toLocaleString('id-ID') : '', kepadatan: g.kepadatan != null ? Number(g.kepadatan).toLocaleString('id-ID') : '',
@@ -627,6 +628,36 @@
       else await api('POST', '/vazza/fasilitas', body);
       dlgF.close(); toast('Fasilitas disimpan.'); loadVazza();
     } catch (err) { $('#fs-error').textContent = err.message; }
+  });
+
+  // ---------- inaRISK ----------
+  const IR_KELAS = ['Tidak terpetakan', 'Rendah', 'Sedang', 'Tinggi'];
+  function renderInarisk(ir) {
+    if (!ir) { $('#ir-status').textContent = 'Belum ada data. Tekan "Perbarui dari inaRISK".'; $('#ir-list').innerHTML = ''; return; }
+    const tgl = new Date(`${ir.diambil}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    const geser = vz.pusat && ir.pusat && (Math.abs(ir.pusat[0] - vz.pusat[0]) > 1e-5 || Math.abs(ir.pusat[1] - vz.pusat[1]) > 1e-5);
+    $('#ir-status').innerHTML = `Diambil ${esc(tgl)}${ir.cadangan ? ' (data bawaan, belum pernah diperbarui dari admin)' : ''}, grid ${ir.step_m} m dalam radius ${ir.radius_m / 1000} km.`
+      + (geser ? ' <span class="osm-status--err">Titik pusat sudah berubah, perbarui data ini.</span>' : '');
+    $('#ir-list').innerHTML = (ir.titik || []).map((t) => `<li><span>${esc(t.label)}</span><span class="badge ${t.kelas === null ? 'badge--off' : `badge--ir${t.kelas}`}">${t.kelas === null ? 'gagal diambil' : IR_KELAS[t.kelas]}${t.nilai !== null && t.nilai !== undefined ? ` (${String(t.nilai).replace('.', ',')})` : ''}</span></li>`).join('');
+  }
+  $('#btn-inarisk').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    const status = (t) => { $('#ir-status').innerHTML = `<span class="osm-status--busy">${t}</span>`; };
+    status('Menghubungi server inaRISK BNPB. Server ini kadang lambat, jadi tunggu sampai selesai dan jangan tutup halaman...');
+    try {
+      const radius = Math.min(Number(vz.set?.radius_osm) || 5000, 5000);
+      const data = await window.InaRISK.ambil({
+        center: vz.pusat, radius, step: 100, tries: 6, timeoutMs: 30000, paralel: 2,
+        onProgress: (a, b) => status(`Mengambil data dari server inaRISK BNPB... ${Math.round((a / b) * 100)}%`),
+      });
+      status('Menyimpan...');
+      renderInarisk(await api('PUT', '/vazza/inarisk', data));
+      toast('Data bahaya inaRISK diperbarui.');
+    } catch (err) {
+      $('#ir-status').innerHTML = `<span class="osm-status--err">${esc(err.message)}</span> Data lama tetap dipakai.`;
+      toast(err.message, 'err');
+    } finally { btn.disabled = false; }
   });
 
   $('#btn-osm').addEventListener('click', async (e) => {
