@@ -1,0 +1,113 @@
+'use strict';
+/* Uji konverter foto udara GeoTIFF (frontend/js/foto-udara.js). */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+
+globalThis.Worker = globalThis.Worker || class {}; // bundel browser geotiff.js menyebut Worker saat dimuat
+const GeoTIFF = require(path.join(__dirname, '../../frontend/vendor/geotiff/geotiff.min.js'));
+const FU = require(path.join(__dirname, '../../frontend/js/foto-udara.js'));
+const { writeGeoTiff } = require('./tiff-writer');
+
+// Titik acuan di Graha Raya dalam UTM 48S (WGS 84), dari pyproj: lat -6.2395, lng 106.6765
+const [E0, N0] = FU.utmForward(-6.2395, 106.6765, 48, true);
+
+function pixelAt(res, lat, lng) {
+  const [[s, w], [n, e]] = res.bounds;
+  const merc = (la) => Math.log(Math.tan(Math.PI / 4 + (la * Math.PI) / 360));
+  const x = Math.floor(((lng - w) / (e - w)) * res.width);
+  const y = Math.floor(((merc(n) - merc(lat)) / (merc(n) - merc(s))) * res.height);
+  const i = (y * res.width + x) * 4;
+  return Array.from(res.rgba.slice(i, i + 4));
+}
+
+test('UTM maju lalu balik kembali ke titik semula (selisih < 1 cm)', () => {
+  for (const [lat, lng] of [[-6.2395, 106.6765], [-7.9, 102.3], [-0.2, 107.9], [5.5, 95.3]]) {
+    const zone = Math.floor((lng + 180) / 6) + 1;
+    const south = lat < 0;
+    const [x, y] = FU.utmForward(lat, lng, zone, south);
+    const [la, lo] = FU.utmInverse(x, y, zone, south);
+    assert.ok(Math.abs(la - lat) * 111320 < 0.01 && Math.abs(lo - lng) * 111320 < 0.01, `${lat},${lng}`);
+  }
+  // titik di meridian tengah zona 48 dan di ekuator: easting 500000, northing 10000000 (belahan selatan)
+  const [x, y] = FU.utmForward(0, 105, 48, true);
+  assert.ok(Math.abs(x - 500000) < 1e-6 && Math.abs(y - 10000000) < 1e-6);
+});
+
+test('ortomosaik RGBA di UTM 48S: batas, warna, dan alpha terbaca benar', async () => {
+  const W = 200, H = 160, RES = 0.5; // 100 m x 80 m
+  const r = new Uint8Array(W * H), g = new Uint8Array(W * H), b = new Uint8Array(W * H), a = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x;
+    if (x < W / 2) r[i] = 220; else b[i] = 210; // kiri merah, kanan biru
+    a[i] = y < 10 ? 0 : 255;                    // 10 baris teratas transparan
+  }
+  const buf = writeGeoTiff({ width: W, height: H, bands: [r, g, b, a], geo: { res: [RES, RES], origin: [E0, N0], epsg: 32748 } });
+  const res = await FU.read(buf, { GeoTIFF });
+
+  assert.equal(res.jenis, 'ortho');
+  assert.match(res.info.crs, /UTM zone 48S/);
+  assert.equal(res.info.resolusi_m, 0.5);
+  const [[s, w], [n, e]] = res.bounds;
+  // batas = amplop keempat pojok. Grid UTM miring sekitar 0,18 derajat di sini (konvergensi meridian),
+  // jadi pojok kanan atas sedikit lebih ke utara dari titik acuan di kiri atas.
+  const pojok = [[E0, N0], [E0 + W * RES, N0], [E0, N0 - H * RES], [E0 + W * RES, N0 - H * RES]].map(([x, y]) => FU.utmInverse(x, y, 48, true));
+  const near = (a, b) => Math.abs(a - b) < 1e-6; // sekitar 10 cm
+  assert.ok(near(n, Math.max(...pojok.map((p) => p[0]))), `utara ${n}`);
+  assert.ok(near(s, Math.min(...pojok.map((p) => p[0]))), `selatan ${s}`);
+  assert.ok(near(w, Math.min(...pojok.map((p) => p[1]))), `barat ${w}`);
+  assert.ok(near(e, Math.max(...pojok.map((p) => p[1]))), `timur ${e}`);
+  assert.ok(Math.abs(pojok[0][0] - -6.2395) < 1e-7 && Math.abs(pojok[0][1] - 106.6765) < 1e-7, 'pojok kiri atas = titik acuan');
+  // ukuran kira-kira 100 m x 80 m
+  assert.ok(Math.abs((e - w) * 111320 * Math.cos(6.24 * Math.PI / 180) - 100) < 1.5);
+  assert.ok(Math.abs((n - s) * 110600 - 80) < 1.5);
+  // isi: kiri merah, kanan biru, baris atas transparan
+  const [cS, cN] = [s + (n - s) * 0.4, s + (n - s) * 0.4];
+  assert.deepEqual(pixelAt(res, cS, w + (e - w) * 0.25), [220, 0, 0, 255]);
+  assert.deepEqual(pixelAt(res, cN, w + (e - w) * 0.75), [0, 0, 210, 255]);
+  assert.equal(pixelAt(res, n - (n - s) * 0.02, w + (e - w) * 0.5)[3], 0);
+});
+
+test('DEM float32 EPSG:4326 dengan nodata -32767: legenda dan transparansi', async () => {
+  const W = 120, H = 90;
+  const v = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) v[y * W + x] = x < 10 ? -32767 : 20 + (x / W) * 30; // 20..50 m
+  const buf = writeGeoTiff({ width: W, height: H, bands: [v], float: true, nodata: -32767, geo: { res: [0.00001, 0.00001], origin: [106.6765, -6.2395], epsg: 4326, epsgType: 'geographic' } });
+  const res = await FU.read(buf, { GeoTIFF });
+
+  assert.equal(res.jenis, 'dem');
+  assert.equal(res.legenda.satuan, 'm');
+  assert.ok(res.legenda.min > 20 && res.legenda.min < 25, `min ${res.legenda.min}`);
+  assert.ok(res.legenda.max > 45 && res.legenda.max <= 50, `max ${res.legenda.max}`);
+  assert.deepEqual(res.legenda.warna, FU.RAMP_DEM);
+  const [[s, w], [n, e]] = res.bounds;
+  assert.ok(Math.abs(w - 106.6765) < 1e-7 && Math.abs(e - (106.6765 + W * 0.00001)) < 1e-7);
+  assert.ok(Math.abs(n - -6.2395) < 1e-7 && Math.abs(s - (-6.2395 - H * 0.00001)) < 1e-7);
+  assert.equal(pixelAt(res, (s + n) / 2, w + (e - w) * 0.03)[3], 0, 'kolom nodata harus transparan');
+  const lo = pixelAt(res, (s + n) / 2, w + (e - w) * 0.2), hi = pixelAt(res, (s + n) / 2, w + (e - w) * 0.97);
+  assert.equal(lo[3], 255);
+  assert.ok(lo[2] > lo[0], 'elevasi rendah berwarna biru');
+  assert.ok(hi[0] > hi[2], 'elevasi tinggi berwarna merah');
+});
+
+test('gambar besar diperkecil sesuai maxSize', async () => {
+  const W = 600, H = 300;
+  const k = new Uint8Array(W * H).fill(128);
+  const buf = writeGeoTiff({ width: W, height: H, bands: [k, k, k], geo: { res: [0.2, 0.2], origin: [E0, N0], epsg: 32748 } });
+  const res = await FU.read(buf, { GeoTIFF, maxSize: 256 });
+  assert.ok(Math.max(res.width, res.height) <= 256);
+  assert.deepEqual(res.info.dibaca, [256, 128]);
+  assert.deepEqual(res.info.asli, [600, 300]);
+});
+
+test('pesan jelas untuk file yang tidak bisa dipakai', async () => {
+  const px = new Uint8Array(16).fill(1);
+  const noGeo = writeGeoTiff({ width: 4, height: 4, bands: [px, px, px] });
+  await assert.rejects(FU.read(noGeo, { GeoTIFF }), (e) => e instanceof FU.FotoUdaraError && /georeferensi/.test(e.message));
+
+  const lambert = writeGeoTiff({ width: 4, height: 4, bands: [px, px, px], geo: { res: [1, 1], origin: [650000, 6860000], epsg: 2154 } });
+  await assert.rejects(FU.read(lambert, { GeoTIFF }), (e) => /EPSG:2154 belum didukung/.test(e.message) && /EPSG:32748/.test(e.message));
+
+  await assert.rejects(FU.read(new ArrayBuffer(10), { GeoTIFF }), /tidak terbaca sebagai TIFF/);
+  assert.ok(FU.isTiff({ name: 'Ortho_Vazza.TIF' }) && FU.isTiff({ name: 'dem.tiff' }) && !FU.isTiff({ name: 'foto.png' }));
+});

@@ -413,3 +413,22 @@ svg { fill: currentColor; flex: none; }
 }
 .top__3d { flex: none; gap: .4rem; }
 .top__3d svg { width: 18px; height: 18px; }
+
+/* foto udara */
+.range { display: grid; gap: .3rem; margin: .4rem 0 .6rem; font-size: .8rem; font-weight: 600; color: var(--ink-2); }
+.range span { display: flex; justify-content: space-between; }
+.range input { width: 100%; accent-color: var(--primary); }
+.layers .btn--block { margin-top: .5rem; }
+.ramp { height: 10px; border-radius: 4px; min-width: 180px; }
+.ramp-labels { display: flex; justify-content: space-between; font-size: .7rem; color: var(--ink-2); margin-top: .15rem; }
+.drone-status:empty { display: none; }
+.drone-status { display: grid; gap: .4rem; margin: .7rem 0 0; }
+.drone-row { margin: 0; padding: .5rem .65rem; border-radius: 10px; background: var(--surface-2); font-size: .8rem; line-height: 1.45; color: var(--ink-2); }
+.drone-row b { color: var(--ink); }
+.drone-row.is-busy { background: #fff7e0; color: #7a4f00; }
+.drone-row.is-err { background: #fdecea; color: #b42318; }
+.drone-row.is-err b { color: #b42318; }
+.drone-row .warn { color: #b45309; font-weight: 600; }
+.drone-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
+.tag--ok { background: #e7f6f1; color: #0f5132; }
+.mapwrap.is-drop::after { content: "Lepas file GeoTIFF di sini"; position: absolute; inset: .6rem; z-index: 1500; display: grid; place-items: center; border: 3px dashed var(--primary); border-radius: 18px; background: rgba(240, 253, 250, .82); color: var(--primary); font-weight: 800; font-size: 1.1rem; pointer-events: none; }

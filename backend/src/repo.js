@@ -14,14 +14,16 @@ class ValidationError extends Error {
 
 const TIPE = ['rumah', 'ruko', 'kavling'];
 const str = (v, max = 300) => (v === undefined || v === null || String(v).trim() === '') ? null : String(v).trim().slice(0, max);
-function num(v, label, { required = false, min = -Infinity, max = Infinity } = {}) {
+function num(v, label, { required = false, min = -Infinity, max = Infinity, desimal = false } = {}) {
   if (v === undefined || v === null || v === '') {
     if (required) throw new ValidationError(`${label} wajib diisi.`);
     return null;
   }
-  // terima format Indonesia "1.250.000,5" maupun "1250000.5"
+  // terima format Indonesia "1.250.000,5" maupun "1250000.5".
+  // Koordinat dan elevasi (desimal) tidak pernah memakai titik ribuan: "-6.239" tetap -6,239, bukan -6239.
   let s = String(v).trim();
-  if (/^-?[\d.]+,\d+$/.test(s) || /^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+  if (desimal) s = s.replace(',', '.');
+  else if (/^-?[\d.]+,\d+$/.test(s) || /^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
   const n = Number(s);
   if (!Number.isFinite(n)) throw new ValidationError(`${label} harus berupa angka.`);
   if (n < min || n > max) throw new ValidationError(`${label} di luar rentang (${min} s.d. ${max}).`);
@@ -70,8 +72,8 @@ function cleanListing(b, existingId) {
     tipe,
     tahun: num(b.tahun, 'Tahun', { required: true, min: 1990, max: 2100 }),
     zona: str(b.zona, 60),
-    lat: num(b.lat, 'Latitude', { required: true, min: -90, max: 90 }),
-    lng: num(b.lng, 'Longitude', { required: true, min: -180, max: 180 }),
+    lat: num(b.lat, 'Latitude', { required: true, min: -90, max: 90, desimal: true }),
+    lng: num(b.lng, 'Longitude', { required: true, min: -180, max: 180, desimal: true }),
     luas_tanah: num(b.luas_tanah, 'Luas tanah', { required: true, min: 1 }),
     luas_bangunan: num(b.luas_bangunan, 'Luas bangunan', { min: 0 }) || 0,
     harga_m2: num(b.harga_m2, 'Harga per m²', { min: 0 }),
@@ -182,14 +184,14 @@ function cleanModel(b, existing) {
     nama: str(b.nama, 150) || (() => { throw new ValidationError('Nama model wajib diisi.'); })(),
     file: str(b.file, 500) || existing?.file || (() => { throw new ValidationError('File model (.glb) wajib diunggah.'); })(),
     poster: str(b.poster, 500),
-    lat: num(b.lat, 'Latitude', { required: true, min: -90, max: 90 }),
-    lng: num(b.lng, 'Longitude', { required: true, min: -180, max: 180 }),
+    lat: num(b.lat, 'Latitude', { required: true, min: -90, max: 90, desimal: true }),
+    lng: num(b.lng, 'Longitude', { required: true, min: -180, max: 180, desimal: true }),
     tipe: TIPE.includes(b.tipe) ? b.tipe : null,
     deskripsi: str(b.deskripsi, 2000),
     akuisisi: {
       tanggal: str(ak.tanggal, 30), wahana: str(ak.wahana, 100),
       jumlah_foto: num(ak.jumlah_foto, 'Jumlah foto', { min: 0 }),
-      gsd_cm: num(ak.gsd_cm, 'GSD', { min: 0 }),
+      gsd_cm: num(ak.gsd_cm, 'GSD', { min: 0, desimal: true }),
       jumlah_face: num(ak.jumlah_face, 'Jumlah face', { min: 0 }),
       software: str(ak.software, 100) || 'Agisoft Metashape',
     },
@@ -232,18 +234,18 @@ function cleanRaster(b, existing) {
   if (!jenis) throw new ValidationError('Jenis harus ortho atau dem.');
   const format = b.format === 'tiles' ? 'tiles' : 'image';
   const bd = b.bounds || [];
-  const s = num(bd[0]?.[0], 'Batas selatan', { required: true, min: -90, max: 90 });
-  const w = num(bd[0]?.[1], 'Batas barat', { required: true, min: -180, max: 180 });
-  const n = num(bd[1]?.[0], 'Batas utara', { required: true, min: -90, max: 90 });
-  const e = num(bd[1]?.[1], 'Batas timur', { required: true, min: -180, max: 180 });
+  const s = num(bd[0]?.[0], 'Batas selatan', { required: true, min: -90, max: 90, desimal: true });
+  const w = num(bd[0]?.[1], 'Batas barat', { required: true, min: -180, max: 180, desimal: true });
+  const n = num(bd[1]?.[0], 'Batas utara', { required: true, min: -90, max: 90, desimal: true });
+  const e = num(bd[1]?.[1], 'Batas timur', { required: true, min: -180, max: 180, desimal: true });
   if (s >= n) throw new ValidationError('Batas selatan harus lebih kecil dari batas utara.');
   if (w >= e) throw new ValidationError('Batas barat harus lebih kecil dari batas timur.');
   let legenda = null;
   if (jenis === 'dem') {
     const lg = b.legenda || {};
     legenda = {
-      min: num(lg.min, 'Elevasi minimum') ?? 0,
-      max: num(lg.max, 'Elevasi maksimum') ?? 1,
+      min: num(lg.min, 'Elevasi minimum', { desimal: true }) ?? 0,
+      max: num(lg.max, 'Elevasi maksimum', { desimal: true }) ?? 1,
       satuan: str(lg.satuan, 30) || 'm',
       warna: Array.isArray(lg.warna) && lg.warna.every((c) => /^#[0-9a-f]{6}$/i.test(c)) ? lg.warna
         : ['#2c7bb6', '#abd9e9', '#ffffbf', '#fdae61', '#d7191c'],

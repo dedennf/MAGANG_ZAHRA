@@ -255,14 +255,15 @@ npm start</pre>
                 <label class="f"><span>Jenis *</span><select name="jenis"><option value="ortho">Ortomosaik</option><option value="dem">DEM / elevasi</option></select></label>
                 <label class="f"><span>Nama</span><input name="nama" maxlength="150" /></label>
                 <label class="f"><span>Tanggal akuisisi</span><input name="tanggal" type="date" /></label>
-                <label class="f"><span>Format</span><select name="format"><option value="image">Gambar tunggal (PNG/JPG)</option><option value="tiles">Tile {z}/{x}/{y}</option></select></label>
-                <label class="f f--wide" data-show="image"><span>File gambar <em id="raster-file-note" class="muted small"></em></span><input type="file" name="file" accept=".png,.jpg,.jpeg,.webp" /></label>
+                <label class="f"><span>Format</span><select name="format"><option value="image">Gambar tunggal (GeoTIFF/PNG/JPG)</option><option value="tiles">Tile {z}/{x}/{y}</option></select></label>
+                <label class="f f--wide" data-show="image"><span>File foto udara <em id="raster-file-note" class="muted small"></em></span><input type="file" name="file" accept=".tif,.tiff,image/tiff,.png,.jpg,.jpeg,.webp" /></label>
+                <div class="f f--wide tiff-status" data-show="image" id="raster-tiff" hidden aria-live="polite"></div>
                 <label class="f f--wide" data-show="tiles"><span>Pola URL tile</span><input name="url" placeholder="uploads/tiles/ortho/{z}/{x}/{y}.png" /></label>
                 <label class="f" data-show="tiles"><span>Zoom maksimum</span><input name="max_zoom" inputmode="numeric" placeholder="21" /></label>
                 <label class="f check" data-show="tiles"><input type="checkbox" name="tms" /> Skema TMS (y terbalik)</label>
               </div>
               <fieldset class="fs"><legend>Batas koordinat (WGS84)</legend>
-                <p class="muted small">Isi dari <code>gdalinfo</code>, atau tekan "Gambar di peta" lalu klik dua pojok berseberangan.</p>
+                <p class="muted small">Terisi otomatis bila file GeoTIFF. Untuk PNG/JPG isi dari <code>gdalinfo</code>, atau tekan "Gambar di peta" lalu klik dua pojok berseberangan.</p>
                 <div class="form-grid form-grid--4">
                   <label class="f"><span>Utara (lat)</span><input name="n" inputmode="decimal" required /></label>
                   <label class="f"><span>Selatan (lat)</span><input name="s" inputmode="decimal" required /></label>
@@ -367,6 +368,8 @@ npm start</pre>
 
   <script src="../vendor/leaflet/leaflet.js"></script>
   <script src="../vendor/model-viewer/model-viewer-umd.min.js"></script>
+  <script src="../vendor/geotiff/geotiff.min.js"></script>
+  <script src="../js/foto-udara.js"></script>
   <script src="admin.js"></script>
 </body>
 </html>

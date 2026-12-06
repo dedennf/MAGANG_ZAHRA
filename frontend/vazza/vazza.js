@@ -160,9 +160,122 @@
   function renderLegend() {
     const parts = [];
     if (map.hasLayer(floodLayer)) parts.push(`<h4>Bahaya banjir <em>contoh</em></h4><div class="lg-row">${['Sangat rendah', 'Rendah', 'Sedang', 'Tinggi', 'Sangat tinggi'].map((t, i) => `<span><i style="background:${FLOOD_C[i + 1]}"></i>${t}</span>`).join('')}</div>`);
+    const dem = RAS.dem;
+    if (dem && map.hasLayer(dem.layer) && dem.meta.legenda) {
+      const lg = dem.meta.legenda;
+      parts.push(`<h4>Elevasi (${esc(lg.satuan || 'm')})${dem.lokal ? ' <em>pratinjau</em>' : ''}</h4><div class="ramp" style="background:linear-gradient(90deg,${lg.warna.join(',')})"></div><div class="ramp-labels"><span>${nf.format(lg.min)}</span><span>${nf.format(lg.max)}</span></div>`);
+    }
     $('#legend').innerHTML = parts.join('');
     $('#legend').hidden = !parts.length;
   }
+
+  // ======================================================
+  // FOTO UDARA (GeoTIFF): dari server dan pratinjau lokal
+  // ======================================================
+  map.createPane('rasterPane').style.zIndex = 350; // di atas peta dasar, di bawah poligon dan penanda
+  const RAS = { ortho: null, dem: null };        // { layer, meta, lokal, url }
+  let rasOpacity = 1;
+  const absUrl = (u) => (/^(https?:|blob:|data:|\/)/.test(u) ? u : `/${u}`);
+  function makeRasterLayer(r, url) {
+    const opt = { pane: 'rasterPane', opacity: rasOpacity, attribution: 'Foto udara: drone, diolah Agisoft Metashape' };
+    return r.format === 'tiles'
+      ? L.tileLayer(url, { ...opt, tms: !!r.tms, maxZoom: 22, maxNativeZoom: r.max_zoom || 21, bounds: r.bounds })
+      : L.imageOverlay(url, r.bounds, opt);
+  }
+  function setRaster(jenis, entry) {
+    const old = RAS[jenis];
+    if (old) { map.removeLayer(old.layer); if (old.lokal) URL.revokeObjectURL(old.url); }
+    RAS[jenis] = entry;
+    syncRasterUI();
+  }
+  function showRaster(jenis, on) {
+    const r = RAS[jenis]; if (!r) return;
+    if (on) r.layer.addTo(map); else map.removeLayer(r.layer);
+    $(`[data-raster="${jenis}"]`).checked = on;
+    // ortomosaik dan DEM saling menutupi, jadi tampilkan salah satu saja
+    if (on) { const other = jenis === 'ortho' ? 'dem' : 'ortho'; if (RAS[other] && map.hasLayer(RAS[other].layer)) showRaster(other, false); }
+    syncRasterUI(); renderLegend();
+  }
+  function syncRasterUI() {
+    ['ortho', 'dem'].forEach((j) => {
+      const r = RAS[j], cb = $(`[data-raster="${j}"]`);
+      cb.disabled = !r;
+      cb.closest('.switch').classList.toggle('is-off', !r);
+      $(`[data-raster-note="${j}"]`).textContent = r ? (r.lokal ? '(pratinjau lokal)' : '') : '(belum ada data)';
+    });
+    $('#sw-dem').hidden = !RAS.dem;
+    const any = RAS.ortho || RAS.dem;
+    $('#raster-opacity').hidden = !any;
+    $('#btn-drone-show').hidden = !any;
+    $('#drone-tag').textContent = !any ? 'belum ada data' : [RAS.ortho, RAS.dem].some((r) => r && r.lokal) ? 'pratinjau lokal' : 'tersedia';
+    $('#drone-tag').classList.toggle('tag--ok', !!any);
+    $('#drone-status').innerHTML = ['ortho', 'dem'].filter((j) => RAS[j]).map((j) => {
+      const r = RAS[j], m = r.meta, i = m.info;
+      const detail = i ? ` · ${esc(i.crs)} · ${i.asli[0].toLocaleString('id-ID')} x ${i.asli[1].toLocaleString('id-ID')} px${i.resolusi_m ? ` · ${nf.format(i.resolusi_m)} m/px` : ''}` : (m.tanggal ? ` · diambil ${esc(m.tanggal)}` : '');
+      return `<p class="drone-row"><b>${j === 'ortho' ? 'Ortomosaik' : 'DEM'}</b> ${esc(m.nama || '')}${detail}${r.jauh ? `<br><span class="warn">Berjarak ${fmtDist(r.jauh)} dari titik Vazza Living. Periksa sistem koordinat saat ekspor.</span>` : ''}</p>`;
+    }).join('');
+  }
+  $$('[data-raster]').forEach((cb) => cb.addEventListener('change', () => showRaster(cb.dataset.raster, cb.checked)));
+  $('#raster-opacity input').addEventListener('input', (e) => {
+    rasOpacity = Number(e.target.value) / 100;
+    $('#raster-opacity-val').textContent = `${e.target.value}%`;
+    Object.values(RAS).forEach((r) => r && r.layer.setOpacity(rasOpacity));
+  });
+  function flyToRaster(jenis) {
+    const r = RAS[jenis] || RAS.ortho || RAS.dem; if (!r) return;
+    showRaster(r.meta.jenis, true);
+    if (innerWidth < 860) setSheet('peek');
+    map.flyToBounds(r.meta.bounds, { duration: reduceMotion ? 0 : 0.8, padding: [30, 30] });
+  }
+  $('#btn-drone-show').addEventListener('click', () => flyToRaster(RAS.ortho ? 'ortho' : 'dem'));
+
+  // lapisan tersimpan di server (diunggah lewat admin). Di server statis tanpa API cukup dilewati.
+  fetch('/api/rasters', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    // pilih satu per jenis: yang paling dekat dengan Vazza Living dan tidak lebih dari 3 km
+    // (lapisan lain di server, misalnya contoh kawasan Bintaro, diabaikan)
+    const near = (r) => haversine(D.CENTER, [(r.bounds[0][0] + r.bounds[1][0]) / 2, (r.bounds[0][1] + r.bounds[1][1]) / 2]);
+    ['ortho', 'dem'].forEach((jenis) => {
+      const r = (j?.data || []).filter((x) => x.jenis === jenis && x.bounds && near(x) <= 3000).sort((x, y) => near(x) - near(y))[0];
+      if (!r) return;
+      const url = absUrl(r.url);
+      setRaster(jenis, { layer: makeRasterLayer(r, url), meta: r, lokal: false, url });
+    });
+  }).catch(() => {});
+
+  // pratinjau GeoTIFF langsung dari komputer
+  const tiffInput = $('#tiff-input');
+  let tiffBusy = false;
+  async function openTiff(file) {
+    if (tiffBusy) return;
+    if (!FotoUdara.isTiff(file)) { toast('Pilih file .tif atau .tiff hasil ekspor Metashape.'); return; }
+    tiffBusy = true;
+    openTab('lingkungan');
+    const st = $('#drone-status');
+    st.innerHTML = `<p class="drone-row is-busy">Membaca ${esc(file.name)}...</p>`;
+    try {
+      const res = await FotoUdara.read(file, { onStatus: (t) => { st.innerHTML = `<p class="drone-row is-busy">${esc(t)}</p>`; } });
+      const url = await FotoUdara.toObjectURL(res);
+      const meta = { jenis: res.jenis, format: 'image', bounds: res.bounds, legenda: res.legenda, nama: file.name, info: res.info };
+      const mid = [(res.bounds[0][0] + res.bounds[1][0]) / 2, (res.bounds[0][1] + res.bounds[1][1]) / 2];
+      const jarak = haversine(D.CENTER, mid);
+      setRaster(res.jenis, { layer: makeRasterLayer(meta, url), meta, lokal: true, url, jauh: jarak > 10000 ? jarak : 0 });
+      flyToRaster(res.jenis);
+      toast(`${res.jenis === 'dem' ? 'DEM' : 'Ortomosaik'} tampil di peta sebagai pratinjau.`);
+    } catch (err) {
+      syncRasterUI();
+      st.insertAdjacentHTML('afterbegin', `<p class="drone-row is-err"><b>${esc(file.name)} belum bisa ditampilkan.</b> ${esc(err.message)}</p>`);
+    } finally {
+      tiffBusy = false; tiffInput.value = '';
+      if (innerWidth >= 860) $('#card-drone').scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+    }
+  }
+  $$('[data-open-tiff]').forEach((b) => b.addEventListener('click', () => tiffInput.click()));
+  tiffInput.addEventListener('change', () => { if (tiffInput.files[0]) openTiff(tiffInput.files[0]); });
+  // seret file GeoTIFF langsung ke peta
+  const mapwrap = $('.mapwrap');
+  mapwrap.addEventListener('dragover', (e) => { if ([...e.dataTransfer.items].some((i) => i.kind === 'file')) { e.preventDefault(); mapwrap.classList.add('is-drop'); } });
+  mapwrap.addEventListener('dragleave', (e) => { if (!mapwrap.contains(e.relatedTarget)) mapwrap.classList.remove('is-drop'); });
+  mapwrap.addEventListener('drop', (e) => { e.preventDefault(); mapwrap.classList.remove('is-drop'); const f = e.dataTransfer.files[0]; if (f) openTiff(f); });
 
   // ---------- panel lapisan ----------
   const btnLayers = $('#btn-layers');

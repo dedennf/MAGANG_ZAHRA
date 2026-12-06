@@ -165,3 +165,10 @@ label.btn { cursor: pointer; }
 .konten .f textarea { min-height: 4.5rem; line-height: 1.5; resize: vertical; font: inherit; }
 .konten .f.check { grid-column: 1 / -1; align-self: start; gap: .5rem; }
 .konten__actions { position: sticky; bottom: 0; background: var(--surface); padding-top: .75rem; }
+
+/* status pembacaan GeoTIFF */
+.tiff-status { padding: .6rem .8rem; border-radius: 10px; font-size: .84rem; line-height: 1.5; background: var(--surface-2); color: var(--ink-2, #475569); }
+.tiff-status:empty { display: none; }
+.tiff-status--busy { background: #fff7e0; color: #7a4f00; }
+.tiff-status--ok { background: #e7f6f1; color: #0f5132; }
+.tiff-status--err { background: #fdecea; color: #b42318; }

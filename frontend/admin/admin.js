@@ -450,7 +450,7 @@
   // =======================================================
   // FOTO UDARA (raster)
   // =======================================================
-  const rs = { all: [], editing: null, drawing: false, firstCorner: null };
+  const rs = { all: [], editing: null, drawing: false, firstCorner: null, converted: null, converting: null, previewUrl: null };
   const formR = $('#form-raster');
   let mapR, rectR, overlayR;
 
@@ -474,7 +474,8 @@
     if (rectR) { mapR.removeLayer(rectR); rectR = null; }
     if (overlayR) { mapR.removeLayer(overlayR); overlayR = null; }
     if (!b) return;
-    const local = formR.file.files[0] ? URL.createObjectURL(formR.file.files[0]) : null;
+    const raw = formR.file.files[0];
+    const local = rs.previewUrl || (raw && !window.FotoUdara?.isTiff(raw) ? URL.createObjectURL(raw) : null);
     const cur = rs.all.find((r) => r.id === rs.editing);
     const imgUrl = local || (cur?.format === 'image' && formR.format.value === 'image' ? abs(cur.url) : null);
     if (imgUrl) overlayR = L.imageOverlay(imgUrl, b, { opacity: 0.85 }).addTo(mapR);
@@ -494,7 +495,7 @@
 
   function openRaster(r) {
     rs.editing = r ? r.id : null;
-    formR.reset(); setDrawing(false);
+    formR.reset(); setDrawing(false); resetTiff();
     $('#raster-error').textContent = '';
     $('#raster-form-title').textContent = r ? `Ubah ${r.nama}` : 'Tambah lapisan';
     $('#btn-del-raster').hidden = !r;
@@ -527,7 +528,49 @@
     formR.scrollIntoView({ behavior: 'smooth' });
   }
   ['s', 'w', 'n', 'e'].forEach((k) => formR[k].addEventListener('change', drawBounds));
-  formR.file.addEventListener('change', drawBounds);
+  // ---------- GeoTIFF: baca di browser, isi batas otomatis, ubah jadi WebP ----------
+  function resetTiff() {
+    if (rs.previewUrl) URL.revokeObjectURL(rs.previewUrl);
+    rs.converted = null; rs.converting = null; rs.previewUrl = null;
+    const box = $('#raster-tiff'); box.hidden = true; box.className = 'f f--wide tiff-status'; box.textContent = '';
+  }
+  function tiffStatus(html, kind = '') {
+    const box = $('#raster-tiff'); box.hidden = false;
+    box.className = `f f--wide tiff-status${kind ? ` tiff-status--${kind}` : ''}`; box.innerHTML = html;
+  }
+  async function convertTiff(file) {
+    const FU = window.FotoUdara;
+    tiffStatus('Membaca GeoTIFF...', 'busy');
+    const res = await FU.read(file, { onStatus: (t) => tiffStatus(esc(t), 'busy') });
+    const blob = await FU.toBlob(res);
+    const ext = blob.type === 'image/webp' ? 'webp' : 'png';
+    rs.converted = new File([blob], file.name.replace(/\.tiff?$/i, '') + '.' + ext, { type: blob.type });
+    rs.previewUrl = URL.createObjectURL(blob);
+    const [[s, w], [n, e]] = res.bounds;
+    formR.s.value = s; formR.w.value = w; formR.n.value = n; formR.e.value = e;
+    formR.jenis.value = res.jenis;
+    if (!formR.nama.value) formR.nama.value = file.name.replace(/\.tiff?$/i, '').replace(/[_-]+/g, ' ');
+    if (res.legenda) { formR.lg_min.value = res.legenda.min; formR.lg_max.value = res.legenda.max; formR.lg_satuan.value = res.legenda.satuan; }
+    syncVisibility();
+    const i = res.info, mb = (x) => (x / 1048576).toLocaleString('id-ID', { maximumFractionDigits: 1 });
+    tiffStatus(`<b>GeoTIFF terbaca.</b> ${res.jenis === 'dem' ? 'DEM (elevasi)' : 'Ortomosaik'} · ${esc(i.crs)} · ${i.asli[0].toLocaleString('id-ID')} x ${i.asli[1].toLocaleString('id-ID')} piksel${i.resolusi_m ? ` · resolusi ${String(i.resolusi_m).replace('.', ',')} m/piksel` : ''}.<br>
+      Disimpan sebagai ${ext.toUpperCase()} ${res.width.toLocaleString('id-ID')} x ${res.height.toLocaleString('id-ID')} piksel (${mb(blob.size)} MB, dari ${mb(file.size)} MB). Batas koordinat sudah terisi.`, 'ok');
+    drawBounds();
+    const b = boundsFromForm(); if (b) mapR.fitBounds(b, { padding: [20, 20] });
+  }
+  formR.file.addEventListener('change', () => {
+    resetTiff();
+    const file = formR.file.files[0];
+    if (file && window.FotoUdara?.isTiff(file)) {
+      rs.converting = convertTiff(file).catch((err) => {
+        rs.converted = null;
+        tiffStatus(`<b>GeoTIFF belum bisa dipakai.</b> ${esc(err.message)}`, 'err');
+        throw err;
+      });
+      rs.converting.catch(() => {});
+    }
+    drawBounds();
+  });
   formR.format.addEventListener('change', () => { syncVisibility(); drawBounds(); });
   formR.jenis.addEventListener('change', syncVisibility);
   $('#btn-draw-bounds').addEventListener('click', () => setDrawing(!rs.drawing));
@@ -541,6 +584,9 @@
     $('#raster-error').textContent = '';
     const f = formR;
     const cur = rs.all.find((r) => r.id === rs.editing);
+    if (rs.converting) {
+      try { await rs.converting; } catch { $('#raster-error').textContent = 'File GeoTIFF belum bisa dipakai. Lihat keterangan di bawah kolom file.'; return; }
+    }
     if (f.format.value === 'image' && !f.file.files[0] && !(cur && cur.format === 'image')) {
       $('#raster-error').textContent = 'Unggah file gambar dulu.'; return;
     }
@@ -554,7 +600,7 @@
     const bar = $('#raster-progress'); bar.hidden = false;
     try {
       if (f.format.value === 'image' && f.file.files[0]) {
-        data.file_url = (await uploadFile(f.file.files[0], 'raster', (p) => { $('span', bar).style.width = p * 100 + '%'; })).url;
+        data.file_url = (await uploadFile(rs.converted || f.file.files[0], 'raster', (p) => { $('span', bar).style.width = p * 100 + '%'; })).url;
       }
       const url = rs.editing ? `/rasters/${encodeURIComponent(rs.editing)}` : '/rasters';
       const saved = await api(rs.editing ? 'PUT' : 'POST', url, data);
