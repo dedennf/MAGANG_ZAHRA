@@ -31,6 +31,20 @@ Nama menu di bawah mengikuti Metashape versi 2.x. Di versi 1.x, langkah "Build P
    nilai `data-position` dan `data-normal` ke `hotspots`.
 
 ## 3. Ortomosaik
+**Cara tercepat: unggah GeoTIFF langsung**
+1. **File > Export > Export Orthomosaic > GeoTIFF**. Pilih sistem koordinat **WGS 84 (EPSG:4326)**
+   atau **WGS 84 / UTM zone 48S (EPSG:32748)**, lalu centang **Generate TIFF overviews**
+   supaya file besar tetap cepat dibaca.
+2. Di admin, buka **Foto udara > Tambah lapisan**, lalu pilih file `.tif`. Browser membaca georeferensinya,
+   mengisi batas koordinat, jenis (ortomosaik atau DEM), dan legenda elevasi secara otomatis, kemudian
+   menyimpannya sebagai WebP (ukuran turun drastis, sisi terpanjang maksimal 4096 px).
+3. Untuk sekadar melihat tanpa menyimpan, file `.tif` bisa diseret ke peta di halaman `vazza/`
+   (pratinjau lokal, tidak terunggah ke server).
+
+Sistem koordinat yang dikenali: EPSG:4326, 3857, dan UTM WGS 84 (326xx/327xx). File di luar itu
+ditolak dengan pesan untuk mengekspor ulang. DEM satu band (float) diwarnai otomatis memakai
+rentang persentil 2 sampai 98.
+
 **Cara A: gambar tunggal (area kecil, file < ~10 MB)**
 1. **File > Export > Export Orthomosaic > JPEG/PNG**, sistem koordinat **WGS 84 (EPSG:4326)**,
    centang opsi *world file*.

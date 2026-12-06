@@ -9,7 +9,7 @@
   "functions": {
     "api/index.js": {
       "maxDuration": 60,
-      "includeFiles": "frontend/data/**"
+      "includeFiles": "frontend/{data/**,vazza/fasilitas-osm.js}"
     }
   }
 }

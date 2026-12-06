@@ -2,6 +2,7 @@
 const express = require('express');
 const repo = require('../repo');
 const { ensureSeeded } = require('../seed');
+const vazza = require('../vazza');
 
 const r = express.Router();
 const META = { sumber: 'Database GeoProperti' };
@@ -19,5 +20,7 @@ r.get('/grid', async (req, res) => res.json(await repo.getGrid()));
 r.get('/listings', async (req, res) => res.json({ meta: META, data: await repo.listListings() }));
 r.get('/models', async (req, res) => res.json({ meta: META, data: await repo.listModels() }));
 r.get('/rasters', async (req, res) => res.json({ meta: META, data: await repo.listRasters() }));
+// WebGIS Vazza: pengaturan lokasi + fasilitas yang ditampilkan. Peta memakai data statis bila ini gagal.
+r.get('/vazza', async (req, res) => res.json(await vazza.getPublic()));
 
 module.exports = r;

@@ -202,6 +202,85 @@ test('raster: validasi batas koordinat', async () => {
   assert.equal(ok.body.legenda.max, 45);
 });
 
+test('Vazza: data awal dari file OSM, pengaturan, dan CRUD fasilitas survei', async () => {
+  const pub = await call('GET', '/api/vazza');
+  assert.equal(pub.status, 200, JSON.stringify(pub.body));
+  assert.ok(pub.body.fasilitas.length > 100, 'fasilitas awal terisi dari frontend/vazza/fasilitas-osm.js');
+  assert.equal(pub.body.pengaturan.pusat.lat, -6.257708);
+  assert.equal(pub.body.pengaturan.wilayah.kelurahan, 'Pondok Kacang Barat');
+  const f0 = pub.body.fasilitas[0];
+  assert.deepEqual(Object.keys(f0).sort(), ['cat', 'id', 'lat', 'lng', 'nama', 'sumber', 'terverifikasi', 'type']);
+
+  assert.equal((await call('GET', '/api/admin/vazza', undefined)).status, 200);
+  // demografi: angka ribuan ditulis dengan titik
+  const set = await call('PUT', '/api/admin/vazza', { demografi: { penduduk: '48.120', kepadatan: '9.650', tahun: '2024', sumber: 'BPS' } });
+  assert.equal(set.status, 200, JSON.stringify(set.body));
+  assert.equal(set.body.demografi.penduduk, 48120);
+  assert.equal(set.body.pusat.lng, 106.684198, 'titik pusat tetap');
+  assert.equal((await call('PUT', '/api/admin/vazza', { pusat: { lat: '-95' } })).status, 400);
+
+  const bad = await call('POST', '/api/admin/vazza/fasilitas', { kategori: 'kuliner', tipe: 'Warung', nama: 'X', lat: -6.25, lng: 106.68 });
+  assert.equal(bad.status, 400);
+  const add = await call('POST', '/api/admin/vazza/fasilitas', { kategori: 'kesehatan', tipe: 'Klinik', nama: 'Klinik Survei', lat: '-6,2580', lng: '106.6845' });
+  assert.equal(add.status, 201, JSON.stringify(add.body));
+  assert.equal(add.body.sumber, 'survei');
+  assert.equal(add.body.lat, -6.258);
+  const edit = await call('PUT', `/api/admin/vazza/fasilitas/${f0.id}`, { kategori: f0.cat, tipe: f0.type, nama: 'Nama Hasil Survei', lat: f0.lat, lng: f0.lng, terverifikasi: true });
+  assert.equal(edit.status, 200);
+  assert.equal(edit.body.disunting, true, 'fasilitas OSM yang disunting ditandai');
+  const hide = await call('PUT', `/api/admin/vazza/fasilitas/${add.body.id}`, { kategori: 'kesehatan', tipe: 'Klinik', nama: 'Klinik Survei', lat: -6.258, lng: 106.6845, tampil: false });
+  assert.equal(hide.body.tampil, false);
+  const pub2 = await call('GET', '/api/vazza');
+  assert.ok(!pub2.body.fasilitas.some((f) => f.id === add.body.id), 'yang disembunyikan tidak tampil di publik');
+  assert.equal(pub2.body.fasilitas.find((f) => f.id === f0.id).nama, 'Nama Hasil Survei');
+  assert.equal(pub2.body.pengaturan.demografi.penduduk, 48120);
+  assert.equal((await call('DELETE', `/api/admin/vazza/fasilitas/${add.body.id}`)).status, 200);
+  assert.equal((await call('DELETE', `/api/admin/vazza/fasilitas/${add.body.id}`)).status, 404);
+});
+
+test('Vazza: perbarui dari OSM tanpa menimpa suntingan admin dan hasil survei', async () => {
+  const before = (await call('GET', '/api/admin/vazza')).body.fasilitas;
+  const edited = before.find((f) => f.disunting);
+  const plainOsm = before.filter((f) => f.sumber === 'osm' && !f.disunting);
+  const survei = await call('POST', '/api/admin/vazza/fasilitas', { kategori: 'ibadah', tipe: 'Musala', nama: 'Musala Survei', lat: -6.2579, lng: 106.6843 });
+  // server Overpass tiruan: satu fasilitas lama (nama berubah), satu baru, sisanya hilang
+  const keep = plainOsm[0];
+  const [type, num] = keep.osm.split('/');
+  const asli = global.fetch;
+  global.fetch = async (url, opt) => {
+    if (!/overpass|mail\.ru/.test(String(url))) return asli(url, opt);
+    return new Response(JSON.stringify({ elements: [
+      { type, id: Number(num), lat: keep.lat, lon: keep.lng, tags: { amenity: 'pharmacy', name: 'Apotek Nama Baru' } },
+      { type: 'node', id: 999001, lat: -6.2575, lon: 106.6845, tags: { amenity: 'fuel', name: 'SPBU Baru' } },
+    ] }), { headers: { 'Content-Type': 'application/json' } });
+  };
+  let r;
+  try { r = await call('POST', '/api/admin/vazza/osm'); } finally { global.fetch = asli; }
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.jumlah, 2);
+  const after = (await call('GET', '/api/admin/vazza')).body;
+  const byId = new Map(after.fasilitas.map((f) => [f.id, f]));
+  assert.equal(byId.get(keep.id).nama, 'Apotek Nama Baru');
+  assert.equal(byId.get(keep.id).cat, 'kesehatan');
+  assert.ok(byId.has('osm-n999001'));
+  assert.equal(byId.get(edited.id).nama, 'Nama Hasil Survei', 'suntingan admin dipertahankan');
+  assert.ok(byId.has(survei.body.id), 'hasil survei tidak terhapus');
+  assert.ok(!byId.has(plainOsm[1].id), 'fasilitas OSM yang hilang dari OSM dihapus');
+  assert.equal(after.osm.jumlah, 2);
+});
+
+test('Vazza: server OSM tidak bisa dihubungi memberi pesan jelas', async () => {
+  const asli = global.fetch;
+  global.fetch = async (url, opt) => {
+    if (!/overpass|mail\.ru/.test(String(url))) return asli(url, opt);
+    return new Response('<p><strong>Error</strong>: runtime error: database hilang </p>', { status: 200 });
+  };
+  let r;
+  try { r = await call('POST', '/api/admin/vazza/osm'); } finally { global.fetch = asli; }
+  assert.equal(r.status, 502);
+  assert.match(r.body.error, /tidak bisa dihubungi/);
+});
+
 test('ganti password: sesi lama gugur, sesi baru tetap jalan, lalu logout', async () => {
   assert.equal((await call('PUT', '/api/admin/password', { lama: 'salah', baru: 'abcdefgh1' })).status, 400);
   assert.equal((await call('PUT', '/api/admin/password', { lama: 'rahasia-uji-123', baru: 'pendek' })).status, 400);

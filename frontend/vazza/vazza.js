@@ -1,0 +1,646 @@
+/* Prototipe WebGIS Vazza Living: analisis radius ke fasilitas publik. */
+(async function () {
+  'use strict';
+  await window.VAZZA_READY; // data dari server bila ada (vazza-server.js)
+  const D = window.VAZZA;
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const CAT = Object.fromEntries(D.CATEGORIES.map((c) => [c.id, c]));
+  const icon = (d, size = 16) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path fill="currentColor" d="${d}"/></svg>`;
+  const nf = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
+  const fmtDist = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${nf.format(m / 1000)} km`);
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- hitung jarak ----------
+  const R = 6371008.8;
+  const rad = (d) => (d * Math.PI) / 180;
+  function haversine([la1, lo1], [la2, lo2]) {
+    const a = Math.sin(rad(la2 - la1) / 2) ** 2 + Math.cos(rad(la1)) * Math.cos(rad(la2)) * Math.sin(rad(lo2 - lo1) / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(a));
+  }
+  const FAC = D.FACILITIES.map((f) => ({ ...f, garis: haversine(D.CENTER, [f.lat, f.lng]) })).sort((a, b) => a.garis - b.garis);
+
+  // ---------- cincin radius (bisa diatur, disimpan di peramban) ----------
+  const LIM = D.RING_LIMIT;
+
+  // teks sumber mengikuti data yang sedang dipakai (OSM asli atau contoh)
+  // kartu demografi dari pengaturan admin (bila server tersedia)
+  if (D.WILAYAH || D.DEMOGRAFI) {
+    const w = D.WILAYAH || {}, g = D.DEMOGRAFI || {};
+    const angka = (v, s = '') => (v || v === 0 ? `${Number(v).toLocaleString('id-ID')}${s}` : '<span class="muted">menunggu data BPS</span>');
+    const t = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const rows = [
+      ['Kota', w.kota && t(w.kota)], ['Kecamatan', w.kecamatan && t(w.kecamatan)], ['Kelurahan', w.kelurahan && t(w.kelurahan)],
+      ['Jumlah penduduk kelurahan', angka(g.penduduk, ' jiwa')], ['Kepadatan', angka(g.kepadatan, ' jiwa/km²')],
+      g.usia_produktif != null && ['Usia produktif (15 sampai 64)', `${Number(g.usia_produktif).toLocaleString('id-ID')}%`],
+    ].filter((r) => r && r[1]);
+    document.getElementById('demografi').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+    const lengkap = g.penduduk != null && g.kepadatan != null;
+    document.getElementById('demografi-tag').textContent = lengkap ? (g.tahun ? `data ${g.tahun}` : 'tersedia') : 'belum lengkap';
+    document.getElementById('demografi-tag').classList.toggle('tag--ok', lengkap);
+    document.getElementById('demografi-note').textContent = [w.sumber && `Wilayah: ${w.sumber}.`, g.sumber && `Penduduk: ${g.sumber}${g.tahun ? ` (${g.tahun})` : ''}.`].filter(Boolean).join(' ');
+  }
+
+  const SRC = D.SUMBER_FASILITAS;
+  if (SRC) {
+    const tgl = new Date(`${SRC.diambil}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    document.getElementById('src-fasilitas').textContent = `Sumber fasilitas: OpenStreetMap (© OpenStreetMap contributors, ODbL), diambil ${tgl}, ${SRC.jumlah.toLocaleString('id-ID')} titik dalam radius ${SRC.radius_m / 1000} km. Kelengkapan data OSM perlu dicek di lapangan.`;
+    document.getElementById('about-src-fasilitas').textContent = `OpenStreetMap via Overpass API, diambil ${tgl} (lisensi ODbL)`;
+    document.getElementById('about-batas-data').textContent = 'Fasilitas berasal dari OpenStreetMap, sehingga tempat yang belum dipetakan relawan OSM tidak muncul.';
+    if (D.JUMLAH_SURVEI) document.getElementById('src-fasilitas').textContent += ` Termasuk ${D.JUMLAH_SURVEI.toLocaleString('id-ID')} titik hasil survei lapangan.`;
+    const pill = document.querySelector('.proto-pill');
+    pill.textContent = 'Data OSM';
+    pill.title = `Fasilitas dari OpenStreetMap (${tgl}). Data demografi dan bencana masih contoh.`;
+  }
+  const RING_KEY = 'vazza.rings';
+  const cleanRings = (arr) => [...new Set(arr.map(Number).filter((m) => Number.isFinite(m) && m >= LIM.min && m <= LIM.max).map(Math.round))].sort((a, b) => a - b).slice(0, LIM.count);
+  function loadRings() {
+    try { const r = cleanRings(JSON.parse(localStorage.getItem(RING_KEY)) || []); if (r.length) return r; } catch { /* abaikan */ }
+    return [...D.RINGS];
+  }
+  const closest = (arr, m) => arr.reduce((a, b) => (Math.abs(b - m) < Math.abs(a - m) ? b : a));
+  const startRings = loadRings();
+
+  const state = { rings: startRings, ring: closest(startRings, D.DEFAULT_RING), cats: new Set(D.CATEGORIES.map((c) => c.id)), selected: null, sort: 'dist', shown: 12 };
+
+  // ======================================================
+  // PETA
+  // ======================================================
+  const map = L.map('map', { zoomControl: false, attributionControl: true, minZoom: 11, maxZoom: 19 }).setView(D.CENTER, 14);
+  L.control.zoom({ position: 'topright' }).addTo(map);
+  map.attributionControl.setPrefix(false);
+
+  // Peta dasar gratis tanpa API key. Syarat pakai: atribusi tampil di pojok peta.
+  const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
+  const BASEMAPS = {
+    terang: { label: 'Terang', layers: [{ url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', sub: 'abcd', max: 20 }], attr: '© OpenStreetMap contributors © CARTO' },
+    polos: { label: 'Polos', layers: [{ url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', sub: 'abcd', max: 20 }], attr: '© OpenStreetMap contributors © CARTO' },
+    osm: { label: 'OSM', layers: [{ url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max: 19 }], attr: '© OpenStreetMap contributors' },
+    citra: { label: 'Citra satelit', layers: [{ url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, max: 19 }], attr: 'Citra © Esri, Maxar, Earthstar Geographics' },
+    hibrida: { label: 'Citra + label', layers: [
+      { url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, max: 19 },
+      { url: `${ESRI}/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}`, max: 19 },
+      { url: `${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`, max: 19 },
+    ], attr: 'Citra dan label © Esri, Maxar, Earthstar Geographics' },
+    topo: { label: 'Topografi', layers: [{ url: `${ESRI}/World_Topo_Map/MapServer/tile/{z}/{y}/{x}`, max: 19 }], attr: 'Peta © Esri, HERE, Garmin, © OpenStreetMap contributors' },
+    gelap: { label: 'Gelap', layers: [{ url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', sub: 'abcd', max: 20 }], attr: '© OpenStreetMap contributors © CARTO' },
+  };
+  // gambar pratinjau: satu tile zoom 15 tepat di lokasi Vazza
+  const THUMB_Z = 15;
+  const tileXY = ([lat, lng], z) => {
+    const n = 2 ** z, r = (lat * Math.PI) / 180;
+    return [Math.floor(((lng + 180) / 360) * n), Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n)];
+  };
+  const [TX, TY] = tileXY(D.CENTER, THUMB_Z);
+  const thumbUrl = (u) => u.replace('{s}', 'a').replace('{r}', '').replace('{z}', THUMB_Z).replace('{x}', TX).replace('{y}', TY);
+  let base;
+  function setBase(id) {
+    if (!BASEMAPS[id]) id = 'terang';
+    if (base) map.removeLayer(base);
+    const b = BASEMAPS[id];
+    base = L.layerGroup(b.layers.map((l, i) => L.tileLayer(l.url, {
+      attribution: i === 0 ? b.attr : '', subdomains: l.sub || 'abc', maxNativeZoom: l.max, maxZoom: 19, crossOrigin: true,
+    }))).addTo(map);
+    document.body.dataset.base = id; // dipakai CSS supaya cincin tetap terbaca di citra dan peta gelap
+    $$('#basemaps button').forEach((x) => x.setAttribute('aria-checked', String(x.dataset.id === id)));
+    try { localStorage.setItem('vazza.basemap', id); } catch (e) { /* mode privat */ }
+  }
+  $('#basemaps').innerHTML = Object.entries(BASEMAPS).map(([id, b]) => `<button type="button" role="radio" data-id="${id}" aria-checked="false">
+      <span class="bm__img">${b.layers.map((l) => `<img src="${thumbUrl(l.url)}" alt="" loading="lazy" decoding="async" />`).join('')}</span>
+      <span class="bm__label">${b.label}</span></button>`).join('');
+  $('#basemaps').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setBase(b.dataset.id); });
+  let savedBase = 'terang';
+  try { savedBase = localStorage.getItem('vazza.basemap') || 'terang'; } catch (e) { /* mode privat */ }
+  setBase(savedBase);
+
+  // ---------- titik Vazza ----------
+  const homeIcon = L.divIcon({
+    className: 'home-pin', iconSize: [52, 60], iconAnchor: [26, 56],
+    html: `<span class="home-pin__pulse"></span><span class="home-pin__body">${icon('M12 3 3 10v11h6.5v-6h5v6H21V10l-9-7Z', 22)}</span><span class="home-pin__label">Vazza Living</span>`,
+  });
+  L.marker(D.CENTER, { icon: homeIcon, zIndexOffset: 1000, keyboard: true, title: 'Vazza Living at Graha Raya' })
+    .addTo(map).on('click', () => openTab('proyek'));
+
+  // ---------- cincin radius ----------
+  const ringLayer = L.layerGroup().addTo(map);
+  function drawRings() {
+    ringLayer.clearLayers();
+    state.rings.forEach((m) => {
+      const active = m === state.ring;
+      const inside = m <= state.ring;
+      L.circle(D.CENTER, {
+        radius: m, interactive: false, className: 'ring',
+        color: active ? '#0f766e' : '#0f766e', weight: active ? 2.5 : 1.2, opacity: inside ? 0.9 : 0.35,
+        dashArray: active ? null : '5 6', fillColor: '#14b8a6', fillOpacity: active ? 0.07 : 0,
+      }).addTo(ringLayer);
+      const top = [D.CENTER[0] + m / 111320, D.CENTER[1]];
+      const px = map.latLngToContainerPoint(top).distanceTo(map.latLngToContainerPoint(D.CENTER));
+      if (px < 70 && !active) return; // cincin terlalu kecil di layar: labelnya disembunyikan supaya tidak bertumpuk
+      L.marker(top, { interactive: false, keyboard: false, icon: L.divIcon({ className: `ring-label${active ? ' is-active' : ''}`, html: fmtDist(m), iconSize: null }) }).addTo(ringLayer);
+    });
+  }
+
+  map.on('zoomend', drawRings);
+
+  // ---------- fasilitas ----------
+  const facLayer = L.layerGroup().addTo(map);
+  const markers = {};
+  function facIcon(f, nearest) {
+    const c = CAT[f.cat];
+    return L.divIcon({
+      className: `fac${nearest ? ' fac--near' : ''}${state.selected === f.id ? ' is-selected' : ''}`,
+      iconSize: nearest ? [30, 30] : [18, 18], iconAnchor: nearest ? [15, 15] : [9, 9],
+      html: `<span style="--c:${c.color}">${icon(c.icon, nearest ? 16 : 10)}</span>`,
+    });
+  }
+  function nearestPerCat() {
+    const out = {};
+    FAC.forEach((f) => { if (!out[f.cat]) out[f.cat] = f; });
+    return out;
+  }
+  const NEAREST = nearestPerCat();
+  const nearestIds = new Set(Object.values(NEAREST).map((f) => f.id));
+
+  function drawFacilities() {
+    facLayer.clearLayers();
+    FAC.forEach((f) => {
+      if (!state.cats.has(f.cat)) return;
+      const m = L.marker([f.lat, f.lng], { icon: facIcon(f, nearestIds.has(f.id)), title: f.nama, riseOnHover: true, opacity: f.garis <= state.ring ? 1 : 0.45 });
+      m.bindTooltip(`<b>${esc(f.nama)}</b><br>${esc(CAT[f.cat].label)} · ${fmtDist(f.garis)}`, { direction: 'top', offset: [0, -8] });
+      m.on('click', () => select(f.id, { fly: false }));
+      m.addTo(facLayer);
+      markers[f.id] = m;
+    });
+  }
+
+  // ---------- garis jarak ke fasilitas terpilih ----------
+  const lineLayer = L.layerGroup().addTo(map);
+  function select(id, { fly = true } = {}) {
+    state.selected = id;
+    lineLayer.clearLayers();
+    const f = FAC.find((x) => x.id === id);
+    if (!f) return;
+    const c = CAT[f.cat];
+    L.polyline([D.CENTER, [f.lat, f.lng]], { color: '#0b1d24', weight: 5, opacity: 0.18, interactive: false }).addTo(lineLayer);
+    L.polyline([D.CENTER, [f.lat, f.lng]], { color: c.color, weight: 3, dashArray: '8 7', interactive: false }).addTo(lineLayer);
+    const mid = [(D.CENTER[0] + f.lat) / 2, (D.CENTER[1] + f.lng) / 2];
+    L.marker(mid, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'dist-label', iconSize: null, html: `<b>${fmtDist(f.garis)}</b><span>garis lurus</span>` }) }).addTo(lineLayer);
+    drawFacilities();
+    if (fly) map.flyToBounds(L.latLngBounds([D.CENTER, [f.lat, f.lng]]).pad(0.35), { duration: reduceMotion ? 0 : 0.6, maxZoom: 16 });
+    $$('[data-fac]').forEach((el) => el.classList.toggle('is-selected', el.dataset.fac === id));
+    const row = $(`#nearest [data-fac="${id}"]`) || $(`#all-list [data-fac="${id}"]`);
+    if (row && !fly) row.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+    toast(`${f.nama}: ${fmtDist(f.garis)} garis lurus dari Vazza Living`);
+  }
+  function clearSelection() { state.selected = null; lineLayer.clearLayers(); $$('[data-fac].is-selected').forEach((el) => el.classList.remove('is-selected')); drawFacilities(); }
+  map.on('click', clearSelection);
+
+  // ---------- lapisan contoh ----------
+  const FLOOD_C = { 1: '#1a7f37', 2: '#5fb34a', 3: '#f2b632', 4: '#ea6a47', 5: '#b42318' };
+  const floodLayer = L.layerGroup(D.FLOOD.map((z) => L.polygon(z.poly, { color: FLOOD_C[z.kelas], weight: 1, fillColor: FLOOD_C[z.kelas], fillOpacity: 0.42 }).bindTooltip(`Bahaya banjir: ${z.label} (contoh)`, { sticky: true })));
+  const LAYERS = { fasilitas: facLayer, cincin: ringLayer, banjir: floodLayer };
+  function setLayer(id, on) {
+    const lyr = LAYERS[id];
+    if (on) lyr.addTo(map); else map.removeLayer(lyr);
+    const cb = $(`[data-layer="${id}"]`); if (cb) cb.checked = on;
+    $$(`[data-toggle-layer="${id}"]`).forEach((b) => { b.textContent = b.textContent.replace(/^(Tampilkan|Sembunyikan)/, on ? 'Sembunyikan' : 'Tampilkan'); b.setAttribute('aria-pressed', String(on)); });
+    if (id === 'banjir') { lyr.eachLayer((l) => l.bringToBack()); }
+    renderLegend();
+  }
+  $$('[data-layer]').forEach((cb) => cb.addEventListener('change', () => setLayer(cb.dataset.layer, cb.checked)));
+  $$('[data-toggle-layer]').forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.toggleLayer; const on = !map.hasLayer(LAYERS[id]);
+    setLayer(id, on);
+    if (on && innerWidth < 860) setSheet('peek');
+    if (on) map.flyTo(D.CENTER, 13, { duration: reduceMotion ? 0 : 0.6 });
+  }));
+  function renderLegend() {
+    const parts = [];
+    if (map.hasLayer(floodLayer)) parts.push(`<h4>Bahaya banjir <em>contoh</em></h4><div class="lg-row">${['Sangat rendah', 'Rendah', 'Sedang', 'Tinggi', 'Sangat tinggi'].map((t, i) => `<span><i style="background:${FLOOD_C[i + 1]}"></i>${t}</span>`).join('')}</div>`);
+    const dem = RAS.dem;
+    if (dem && map.hasLayer(dem.layer) && dem.meta.legenda) {
+      const lg = dem.meta.legenda;
+      parts.push(`<h4>Elevasi (${esc(lg.satuan || 'm')})${dem.lokal ? ' <em>pratinjau</em>' : ''}</h4><div class="ramp" style="background:linear-gradient(90deg,${lg.warna.join(',')})"></div><div class="ramp-labels"><span>${nf.format(lg.min)}</span><span>${nf.format(lg.max)}</span></div>`);
+    }
+    $('#legend').innerHTML = parts.join('');
+    $('#legend').hidden = !parts.length;
+  }
+
+  // ======================================================
+  // FOTO UDARA (GeoTIFF): dari server dan pratinjau lokal
+  // ======================================================
+  map.createPane('rasterPane').style.zIndex = 350; // di atas peta dasar, di bawah poligon dan penanda
+  const RAS = { ortho: null, dem: null };        // { layer, meta, lokal, url }
+  let rasOpacity = 1;
+  const absUrl = (u) => (/^(https?:|blob:|data:|\/)/.test(u) ? u : `/${u}`);
+  function makeRasterLayer(r, url) {
+    const opt = { pane: 'rasterPane', opacity: rasOpacity, attribution: 'Foto udara: drone, diolah Agisoft Metashape' };
+    return r.format === 'tiles'
+      ? L.tileLayer(url, { ...opt, tms: !!r.tms, maxZoom: 22, maxNativeZoom: r.max_zoom || 21, bounds: r.bounds })
+      : L.imageOverlay(url, r.bounds, opt);
+  }
+  function setRaster(jenis, entry) {
+    const old = RAS[jenis];
+    if (old) { map.removeLayer(old.layer); if (old.lokal) URL.revokeObjectURL(old.url); }
+    RAS[jenis] = entry;
+    syncRasterUI();
+  }
+  function showRaster(jenis, on) {
+    const r = RAS[jenis]; if (!r) return;
+    if (on) r.layer.addTo(map); else map.removeLayer(r.layer);
+    $(`[data-raster="${jenis}"]`).checked = on;
+    // ortomosaik dan DEM saling menutupi, jadi tampilkan salah satu saja
+    if (on) { const other = jenis === 'ortho' ? 'dem' : 'ortho'; if (RAS[other] && map.hasLayer(RAS[other].layer)) showRaster(other, false); }
+    syncRasterUI(); renderLegend();
+  }
+  function syncRasterUI() {
+    ['ortho', 'dem'].forEach((j) => {
+      const r = RAS[j], cb = $(`[data-raster="${j}"]`);
+      cb.disabled = !r;
+      cb.closest('.switch').classList.toggle('is-off', !r);
+      $(`[data-raster-note="${j}"]`).textContent = r ? (r.lokal ? '(pratinjau lokal)' : '') : '(belum ada data)';
+    });
+    $('#sw-dem').hidden = !RAS.dem;
+    const any = RAS.ortho || RAS.dem;
+    $('#raster-opacity').hidden = !any;
+    $('#btn-drone-show').hidden = !any;
+    $('#drone-tag').textContent = !any ? 'belum ada data' : [RAS.ortho, RAS.dem].some((r) => r && r.lokal) ? 'pratinjau lokal' : 'tersedia';
+    $('#drone-tag').classList.toggle('tag--ok', !!any);
+    $('#drone-status').innerHTML = ['ortho', 'dem'].filter((j) => RAS[j]).map((j) => {
+      const r = RAS[j], m = r.meta, i = m.info;
+      const detail = i ? ` · ${esc(i.crs)} · ${i.asli[0].toLocaleString('id-ID')} x ${i.asli[1].toLocaleString('id-ID')} px${i.resolusi_m ? ` · ${nf.format(i.resolusi_m)} m/px` : ''}` : (m.tanggal ? ` · diambil ${esc(m.tanggal)}` : '');
+      return `<p class="drone-row"><b>${j === 'ortho' ? 'Ortomosaik' : 'DEM'}</b> ${esc(m.nama || '')}${detail}${r.jauh ? `<br><span class="warn">Berjarak ${fmtDist(r.jauh)} dari titik Vazza Living. Periksa sistem koordinat saat ekspor.</span>` : ''}</p>`;
+    }).join('');
+  }
+  $$('[data-raster]').forEach((cb) => cb.addEventListener('change', () => showRaster(cb.dataset.raster, cb.checked)));
+  $('#raster-opacity input').addEventListener('input', (e) => {
+    rasOpacity = Number(e.target.value) / 100;
+    $('#raster-opacity-val').textContent = `${e.target.value}%`;
+    Object.values(RAS).forEach((r) => r && r.layer.setOpacity(rasOpacity));
+  });
+  function flyToRaster(jenis) {
+    const r = RAS[jenis] || RAS.ortho || RAS.dem; if (!r) return;
+    showRaster(r.meta.jenis, true);
+    if (innerWidth < 860) setSheet('peek');
+    map.flyToBounds(r.meta.bounds, { duration: reduceMotion ? 0 : 0.8, padding: [30, 30] });
+  }
+  $('#btn-drone-show').addEventListener('click', () => flyToRaster(RAS.ortho ? 'ortho' : 'dem'));
+
+  // lapisan tersimpan di server (diunggah lewat admin). Di server statis tanpa API cukup dilewati.
+  fetch('/api/rasters', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    // pilih satu per jenis: yang paling dekat dengan Vazza Living dan tidak lebih dari 3 km
+    // (lapisan lain di server, misalnya contoh kawasan Bintaro, diabaikan)
+    const near = (r) => haversine(D.CENTER, [(r.bounds[0][0] + r.bounds[1][0]) / 2, (r.bounds[0][1] + r.bounds[1][1]) / 2]);
+    ['ortho', 'dem'].forEach((jenis) => {
+      const r = (j?.data || []).filter((x) => x.jenis === jenis && x.bounds && near(x) <= 3000).sort((x, y) => near(x) - near(y))[0];
+      if (!r) return;
+      const url = absUrl(r.url);
+      setRaster(jenis, { layer: makeRasterLayer(r, url), meta: r, lokal: false, url });
+    });
+  }).catch(() => {});
+
+  // pratinjau GeoTIFF langsung dari komputer
+  const tiffInput = $('#tiff-input');
+  let tiffBusy = false;
+  async function openTiff(file) {
+    if (tiffBusy) return;
+    if (!FotoUdara.isTiff(file)) { toast('Pilih file .tif atau .tiff hasil ekspor Metashape.'); return; }
+    tiffBusy = true;
+    openTab('lingkungan');
+    const st = $('#drone-status');
+    st.innerHTML = `<p class="drone-row is-busy">Membaca ${esc(file.name)}...</p>`;
+    try {
+      const res = await FotoUdara.read(file, { onStatus: (t) => { st.innerHTML = `<p class="drone-row is-busy">${esc(t)}</p>`; } });
+      const url = await FotoUdara.toObjectURL(res);
+      const meta = { jenis: res.jenis, format: 'image', bounds: res.bounds, legenda: res.legenda, nama: file.name, info: res.info };
+      const mid = [(res.bounds[0][0] + res.bounds[1][0]) / 2, (res.bounds[0][1] + res.bounds[1][1]) / 2];
+      const jarak = haversine(D.CENTER, mid);
+      setRaster(res.jenis, { layer: makeRasterLayer(meta, url), meta, lokal: true, url, jauh: jarak > 10000 ? jarak : 0 });
+      flyToRaster(res.jenis);
+      toast(`${res.jenis === 'dem' ? 'DEM' : 'Ortomosaik'} tampil di peta sebagai pratinjau.`);
+    } catch (err) {
+      syncRasterUI();
+      st.insertAdjacentHTML('afterbegin', `<p class="drone-row is-err"><b>${esc(file.name)} belum bisa ditampilkan.</b> ${esc(err.message)}</p>`);
+    } finally {
+      tiffBusy = false; tiffInput.value = '';
+      if (innerWidth >= 860) $('#card-drone').scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+    }
+  }
+  $$('[data-open-tiff]').forEach((b) => b.addEventListener('click', () => tiffInput.click()));
+  tiffInput.addEventListener('change', () => { if (tiffInput.files[0]) openTiff(tiffInput.files[0]); });
+  // seret file GeoTIFF langsung ke peta
+  const mapwrap = $('.mapwrap');
+  mapwrap.addEventListener('dragover', (e) => { if ([...e.dataTransfer.items].some((i) => i.kind === 'file')) { e.preventDefault(); mapwrap.classList.add('is-drop'); } });
+  mapwrap.addEventListener('dragleave', (e) => { if (!mapwrap.contains(e.relatedTarget)) mapwrap.classList.remove('is-drop'); });
+  mapwrap.addEventListener('drop', (e) => { e.preventDefault(); mapwrap.classList.remove('is-drop'); const f = e.dataTransfer.files[0]; if (f) openTiff(f); });
+
+  // ---------- panel lapisan ----------
+  const btnLayers = $('#btn-layers');
+  btnLayers.addEventListener('click', () => {
+    const open = $('#layers').hidden;
+    $('#layers').hidden = !open; btnLayers.setAttribute('aria-expanded', String(open));
+  });
+  document.addEventListener('click', (e) => {
+    if (!$('#layers').hidden && !e.target.closest('#layers, #btn-layers')) { $('#layers').hidden = true; btnLayers.setAttribute('aria-expanded', 'false'); }
+    if (!$('#ringcfg').hidden && !e.composedPath().some((el) => el.id === 'ringcfg' || el.id === 'btn-ringcfg')) closeRingCfg();
+  });
+  $('#btn-recenter').addEventListener('click', () => fitRing());
+
+  // ======================================================
+  // KONTROL: cincin & kategori
+  // ======================================================
+  function buildRingButtons() {
+    $('#rings').innerHTML = state.rings.map((m) => `<button type="button" role="radio" data-m="${m}">${fmtDist(m)}</button>`).join('');
+  }
+  $('#rings').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setRing(Number(b.dataset.m)); });
+  $('#rings').addEventListener('keydown', (e) => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    const i = state.rings.indexOf(state.ring) + (e.key === 'ArrowRight' ? 1 : -1);
+    if (state.rings[i]) { setRing(state.rings[i]); $(`#rings [data-m="${state.rings[i]}"]`).focus(); }
+  });
+  function fitRing() {
+    const b = L.latLng(D.CENTER).toBounds(state.ring * 2.15);
+    map.flyToBounds(b, { duration: reduceMotion ? 0 : 0.6, paddingTopLeft: [0, 40], paddingBottomRight: innerWidth < 860 ? [0, innerHeight * 0.32] : [0, 40] });
+  }
+  function setRing(m) {
+    state.ring = m;
+    $$('#rings button').forEach((b) => { const on = Number(b.dataset.m) === m; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
+    drawRings(); drawFacilities(); renderPanel(); fitRing();
+  }
+
+  const chips = $('#chips');
+  chips.innerHTML = `<button type="button" class="chip" data-cat="all" aria-pressed="true">Semua</button>` +
+    D.CATEGORIES.map((c) => `<button type="button" class="chip" data-cat="${c.id}" aria-pressed="true" style="--c:${c.color}"><span class="chip__dot">${icon(c.icon, 12)}</span>${esc(c.label)}</button>`).join('');
+  chips.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cat]'); if (!b) return;
+    const id = b.dataset.cat;
+    const all = state.cats.size === D.CATEGORIES.length;
+    if (id === 'all') state.cats = new Set(D.CATEGORIES.map((c) => c.id));
+    else if (all) state.cats = new Set([id]); // klik pertama: fokus ke satu kategori
+    else if (state.cats.has(id)) { state.cats.delete(id); if (!state.cats.size) state.cats = new Set(D.CATEGORIES.map((c) => c.id)); } else state.cats.add(id);
+    const nowAll = state.cats.size === D.CATEGORIES.length;
+    $$('[data-cat]', chips).forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.cat === 'all' ? nowAll : (!nowAll && state.cats.has(x.dataset.cat)) || nowAll)));
+    $$('[data-cat]', chips).forEach((x) => x.classList.toggle('is-dim', !nowAll && x.dataset.cat !== 'all' && !state.cats.has(x.dataset.cat)));
+    state.shown = 12;
+    drawFacilities(); renderPanel();
+  });
+
+  // ======================================================
+  // PANEL FASILITAS
+  // ======================================================
+  const ringLabel = () => fmtDist(state.ring);
+  function summarySentence() {
+    const inR = FAC.filter((f) => f.garis <= state.ring);
+    const n = (cat) => inR.filter((f) => f.cat === cat).length;
+    const bits = [];
+    if (n('pendidikan')) bits.push(`${n('pendidikan')} fasilitas pendidikan`);
+    if (n('kesehatan')) bits.push(`${n('kesehatan')} fasilitas kesehatan`);
+    if (n('ibadah')) bits.push(`${n('ibadah')} tempat ibadah`);
+    if (n('belanja')) bits.push(`${n('belanja')} tempat belanja`);
+    if (n('layanan')) bits.push(`${n('layanan')} kantor layanan publik`);
+    const list = bits.length > 1 ? `${bits.slice(0, -1).join(', ')}, dan ${bits.at(-1)}` : bits[0] || 'belum ada fasilitas yang tercatat';
+    const tr = NEAREST.transportasi, ks = NEAREST.kesehatan;
+    const near = [tr && `${tr.type.toLowerCase()} terdekat sekitar ${fmtDist(tr.garis)}`, ks && `${ks.type.toLowerCase()} terdekat sekitar ${fmtDist(ks.garis)}`].filter(Boolean);
+    return `Dalam radius ${ringLabel()} dari Vazza Living terdapat ${inR.length} fasilitas publik, di antaranya ${list}.${near.length ? ` Diukur garis lurus, ${near.join(' dan ')}.` : ''}`;
+  }
+
+  function renderPanel() {
+    $('#sum-r').textContent = ringLabel();
+    $('#bars-r').textContent = ringLabel();
+    $('#sum-text').textContent = summarySentence();
+
+    // terdekat per kategori
+    $('#nearest').innerHTML = D.CATEGORIES.filter((c) => state.cats.has(c.id)).map((c) => {
+      const f = NEAREST[c.id];
+      if (!f) return '';
+      return `<li><button type="button" class="near" data-fac="${f.id}" style="--c:${c.color}">
+        <span class="near__icon">${icon(c.icon, 18)}</span>
+        <span class="near__txt"><small>${esc(c.label)}</small><b>${esc(f.nama)}</b></span>
+        <span class="near__num"><b>${fmtDist(f.garis)}</b><small>${f.garis <= state.ring ? 'di dalam radius' : 'di luar radius'}</small></span>
+      </button></li>`;
+    }).join('');
+
+    // jumlah per kategori dalam radius
+    const counts = D.CATEGORIES.map((c) => ({ c, n: FAC.filter((f) => f.cat === c.id && f.garis <= state.ring).length }));
+    const max = Math.max(1, ...counts.map((x) => x.n));
+    $('#bars').innerHTML = counts.sort((a, b) => b.n - a.n).map(({ c, n }) => `<li class="${state.cats.has(c.id) ? '' : 'is-dim'}">
+      <span class="bars__label">${esc(c.label)}</span>
+      <span class="bars__track"><i style="width:${(n / max) * 100}%;background:${c.color}"></i></span>
+      <b>${n}</b></li>`).join('');
+
+    // daftar lengkap
+    let list = FAC.filter((f) => state.cats.has(f.cat) && f.garis <= state.ring);
+    if (state.sort === 'name') list = [...list].sort((a, b) => a.nama.localeCompare(b.nama, 'id', { numeric: true }));
+    $('#all-count').textContent = `(${list.length})`;
+    $('#all-list').innerHTML = list.slice(0, state.shown).map((f) => `<li><button type="button" data-fac="${f.id}" class="${state.selected === f.id ? 'is-selected' : ''}">
+      <i style="background:${CAT[f.cat].color}"></i><span>${esc(f.nama)}</span><b>${fmtDist(f.garis)}</b></button></li>`).join('') ||
+      '<li class="empty">Belum ada fasilitas pada kategori ini di radius terpilih. Coba radius yang lebih besar.</li>';
+    $('#btn-more').hidden = list.length <= state.shown;
+    $$('#nearest [data-fac]').forEach((el) => el.classList.toggle('is-selected', el.dataset.fac === state.selected));
+  }
+  $('#panel').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-fac]');
+    if (b) { select(b.dataset.fac); if (innerWidth < 860) setSheet('peek'); }
+  });
+  $('#all-sort').addEventListener('change', (e) => { state.sort = e.target.value; renderPanel(); });
+  $('#btn-more').addEventListener('click', () => { state.shown += 12; renderPanel(); });
+  $('#btn-copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(summarySentence()); toast('Kalimat ringkasan disalin.'); } catch { toast('Tidak bisa menyalin otomatis. Blok teksnya lalu salin manual.'); }
+  });
+
+  // ======================================================
+  // PENCARIAN
+  // ======================================================
+  const q = $('#q'), qList = $('#q-list');
+  const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  q.addEventListener('input', () => {
+    const t = norm(q.value.trim());
+    if (!t) { qList.hidden = true; return; }
+    const hits = FAC.filter((f) => norm(`${f.nama} ${f.type} ${CAT[f.cat].label}`).includes(t)).slice(0, 7);
+    qList.innerHTML = hits.map((f) => `<li role="option"><button type="button" data-q="${f.id}"><i style="background:${CAT[f.cat].color}"></i>${esc(f.nama)}<small>${fmtDist(f.garis)}</small></button></li>`).join('') || '<li class="empty">Tidak ditemukan</li>';
+    qList.hidden = false;
+  });
+  q.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { const first = $('[data-q]', qList); if (first) first.click(); }
+    if (e.key === 'Escape') { qList.hidden = true; }
+    if (e.key === 'ArrowDown') { const first = $('[data-q]', qList); if (first) { e.preventDefault(); first.focus(); } }
+  });
+  qList.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-q]'); if (!b) return;
+    const f = FAC.find((x) => x.id === b.dataset.q);
+    if (!state.cats.has(f.cat)) { state.cats = new Set(D.CATEGORIES.map((c) => c.id)); $$('[data-cat]', chips).forEach((x) => { x.setAttribute('aria-pressed', 'true'); x.classList.remove('is-dim'); }); }
+    if (f.garis > state.ring) setRing(state.rings.find((m) => m >= f.garis) || state.rings.at(-1));
+    qList.hidden = true; q.value = f.nama;
+    openTab('fasilitas'); renderPanel(); select(f.id);
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.search')) qList.hidden = true; });
+
+  // ======================================================
+  // TAB
+  // ======================================================
+  const tabs = $$('[role="tab"]');
+  function openTab(id) {
+    tabs.forEach((t) => { const on = t.id === `tab-${id}`; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; });
+    $$('[role="tabpanel"]').forEach((p) => { p.hidden = p.id !== `p-${id}`; });
+    $('.panel__body').scrollTop = 0;
+    if (innerWidth < 860 && sheet === 'peek') setSheet('half');
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => openTab(t.id.replace('tab-', '')));
+    t.addEventListener('keydown', (e) => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+      const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      n.focus(); n.click();
+    });
+  });
+  $$('[data-goto-tab]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.gotoTab)));
+
+  // ======================================================
+  // FASILITAS: akses unggulan dari brosur
+  // ======================================================
+  const catOf = (id) => D.CATEGORIES.find((c) => c.id === id);
+  $('#spots').innerHTML = D.BROSUR.foto.map((b) => { const c = catOf(b.kategori); return `<figure class="spot">
+    <img src="${b.foto}" alt="${esc(b.nama)}" loading="lazy" />
+    <figcaption><span class="spot__cat" style="--c:${c.color}">${esc(c.label)}</span>${esc(b.nama)}</figcaption>
+  </figure>`; }).join('');
+  $('#spots-more').innerHTML = D.BROSUR.lainnya.map((b) => { const c = catOf(b.kategori); return `<li><span class="dot" style="background:${c.color}"></span>${esc(b.nama)}</li>`; }).join('');
+  $('#btn-brosur').addEventListener('click', () => $('#dlg-brosur').showModal());
+
+  // ======================================================
+  // PROYEK: tipe unit + 3D
+  // ======================================================
+  const I_BED = 'M3 12V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a2 2 0 0 1 1 1.7V20h-2v-2H4v2H2v-6.3A2 2 0 0 1 3 12Zm2 0h6V9H5v3Zm8 0h6V9h-6v3Z';
+  const I_BATH = 'M7 4a3 3 0 0 1 3 3H8a1 1 0 1 0-2 0v5h16v2a6 6 0 0 1-3 5.2V21h-2v-1H7v1H5v-1.8A6 6 0 0 1 2 14v-2h2V7a3 3 0 0 1 3-3Z';
+  const I_CAR = 'M5 11 6.5 6.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11a2 2 0 0 1 2 2v5h-2v2h-2v-2H7v2H5v-2H3v-5a2 2 0 0 1 2-2Zm2.1 0h9.8l-1.2-4H8.3l-1.2 4ZM6.5 13a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm11 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z';
+  const facts = (u) => `<li>${icon(I_BED, 14)} ${u.kt} kamar tidur</li><li>${icon(I_BATH, 14)} ${u.km} kamar mandi</li>${u.carport ? `<li>${icon(I_CAR, 14)} ${u.carport} carport</li>` : ''}`;
+  const img = (src, alt, cls) => `<img class="${cls}" src="${src}" alt="${esc(alt)}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'${cls} img-missing',textContent:'${esc(alt)} menyusul'}))" />`;
+  const units = [...D.UNITS].sort((a, b) => (b.unggulan ? 1 : 0) - (a.unggulan ? 1 : 0));
+  $('#units').innerHTML = units.map((u) => `<article class="unit${u.unggulan ? ' unit--feat' : ''}">
+    ${u.unggulan ? `<span class="unit__badge">Denah tersedia</span>${img(u.denah, `Denah ${u.nama}`, 'unit__thumb')}` : ''}
+    <h3>${esc(u.nama)}${u.dimensi ? ` <small>${esc(u.dimensi)}</small>` : ''}</h3>
+    <p class="unit__size"><b>${u.lt}</b>/<b>${u.lb}</b> m²<small>tanah / bangunan${u.lantai ? ` · ${u.lantai} lantai` : ''}</small></p>
+    <ul>${facts(u)}</ul>
+    ${u.unggulan ? `<button class="btn btn--primary btn--sm" type="button" data-unit="${esc(u.nama)}">Lihat denah</button>` : '<span class="unit__price">Denah menyusul</span>'}
+  </article>`).join('');
+  $('#units').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-unit]'); if (!b) return;
+    const u = D.UNITS.find((x) => x.nama === b.dataset.unit);
+    $('#unit-title').innerHTML = `Tipe ${esc(u.nama)} <small>${esc(u.dimensi || '')}</small>`;
+    $('#unit-body').innerHTML = `<div class="unit-detail">
+      ${img(u.denah, `Denah ${u.nama}`, 'unit-detail__plan')}
+      <div>
+        <div class="unit-detail__stats"><div><b>${u.lt}</b><small>m² tanah</small></div><div><b>${u.lb}</b><small>m² bangunan</small></div><div><b>${u.lantai || '-'}</b><small>lantai</small></div></div>
+        <ul class="unit-detail__facts">${facts(u)}</ul>
+        ${u.ruang ? `<ul class="unit-detail__rooms">${u.ruang.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
+        <p class="note">Sumber: brosur resmi Vazza Living, PT Jaya Real Property.</p>
+      </div></div>`;
+    $('#dlg-unit').showModal();
+  });
+
+
+  // ======================================================
+  // MODE PRESENTASI, TENTANG, TOAST
+  // ======================================================
+  $('#btn-present').addEventListener('click', (e) => {
+    const on = document.body.classList.toggle('is-present');
+    e.currentTarget.setAttribute('aria-pressed', String(on));
+    if (on) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    setTimeout(() => map.invalidateSize(), 250);
+  });
+  $('#about-ncat').textContent = D.CATEGORIES.length;
+  const P = D.PEMBUAT;
+  $('#maker').innerHTML = `<p class="maker__name">${esc(P.nama)}</p><p class="maker__meta">${esc(P.peran)} · ${esc(P.kampus)}</p>
+    <p class="maker__meta">Output kegiatan magang di ${esc(P.tempat)}, ${P.tahun}${P.pembimbing ? `<br>Pembimbing: ${esc(P.pembimbing)}` : ''}</p>`;
+  $('#credit-line').innerHTML = `Dibuat oleh <b>${esc(P.nama)}</b> (${esc(P.kampus)}) sebagai output magang di ${esc(P.tempat)}, ${P.tahun}.`;
+  $$('[data-open-about]').forEach((a) => a.addEventListener('click', () => $('#dlg-about').showModal()));
+
+  // ======================================================
+  // PENGATURAN CINCIN RADIUS
+  // ======================================================
+  const rcForm = $('#ringcfg'), rcList = $('#ringcfg-list'), rcErr = $('#ringcfg-err'), btnRc = $('#btn-ringcfg');
+  $('#rc-min').textContent = fmtDist(LIM.min); $('#rc-max').textContent = fmtDist(LIM.max); $('#rc-count').textContent = LIM.count;
+  const rcRow = (m) => `<li><label><span class="sr">Cincin</span><input type="number" inputmode="numeric" min="${LIM.min}" max="${LIM.max}" step="50" value="${m}" required /><span class="unit-m">m</span></label>
+    <button class="iconbtn iconbtn--sm" type="button" data-rc-del aria-label="Hapus cincin ${fmtDist(m)}"><svg viewBox="0 0 24 24"><path d="M5 11h14v2H5z"/></svg></button></li>`;
+  function fillRingCfg(arr) {
+    rcList.innerHTML = arr.map(rcRow).join('');
+    rcErr.textContent = '';
+    $('#ringcfg-add').disabled = arr.length >= LIM.count;
+    $$('[data-rc-del]', rcList).forEach((b) => { b.disabled = arr.length <= 1; });
+  }
+  const readRingCfg = () => $$('input', rcList).map((i) => i.value);
+  function openRingCfg() {
+    fillRingCfg(state.rings); rcForm.hidden = false; btnRc.setAttribute('aria-expanded', 'true');
+    $('#layers').hidden = true; btnLayers.setAttribute('aria-expanded', 'false');
+    $('input', rcList)?.focus();
+  }
+  function closeRingCfg() { rcForm.hidden = true; btnRc.setAttribute('aria-expanded', 'false'); }
+  btnRc.addEventListener('click', () => (rcForm.hidden ? openRingCfg() : closeRingCfg()));
+  $('#ringcfg-close').addEventListener('click', () => { closeRingCfg(); btnRc.focus(); });
+  rcForm.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeRingCfg(); btnRc.focus(); } });
+  rcList.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-rc-del]')) return;
+    e.target.closest('li').remove();
+    fillRingCfg(readRingCfg());
+  });
+  $('#ringcfg-add').addEventListener('click', () => {
+    const cur = cleanRings(readRingCfg());
+    const next = Math.min(LIM.max, (cur.at(-1) || 500) + 500);
+    fillRingCfg([...readRingCfg(), cur.includes(next) ? '' : next]);
+    $$('input', rcList).at(-1).focus();
+  });
+  $('#ringcfg-reset').addEventListener('click', () => fillRingCfg(D.RINGS));
+  rcForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const raw = readRingCfg();
+    const bad = raw.find((v) => v === '' || !(Number(v) >= LIM.min && Number(v) <= LIM.max));
+    if (bad !== undefined) { rcErr.textContent = `Setiap cincin harus diisi angka ${LIM.min} sampai ${LIM.max} meter.`; return; }
+    const rings = cleanRings(raw);
+    applyRings(rings);
+    closeRingCfg(); btnRc.focus();
+    toast(`Cincin radius diperbarui: ${rings.map(fmtDist).join(', ')}`);
+  });
+  function applyRings(rings) {
+    state.rings = rings;
+    try { localStorage.setItem(RING_KEY, JSON.stringify(rings)); } catch { /* mode privat */ }
+    buildRingButtons();
+    setRing(rings.includes(state.ring) ? state.ring : closest(rings, state.ring));
+  }
+
+  let tt;
+  function toast(msg) {
+    const t = $('#toast'); t.textContent = msg; t.classList.add('is-on');
+    clearTimeout(tt); tt = setTimeout(() => t.classList.remove('is-on'), 2600);
+  }
+
+  // ======================================================
+  // LEMBAR BAWAH (HP)
+  // ======================================================
+  let sheet = 'half';
+  function setSheet(s) {
+    sheet = s; document.body.dataset.sheet = s;
+    setTimeout(() => map.invalidateSize(), 260);
+  }
+  const handle = $('#sheet-handle');
+  let dragged = false;
+  handle.addEventListener('click', () => { if (dragged) { dragged = false; return; } setSheet(sheet === 'peek' ? 'half' : sheet === 'half' ? 'full' : 'peek'); });
+  let startY = null, startSheet;
+  handle.addEventListener('pointerdown', (e) => { startY = e.clientY; startSheet = sheet; handle.setPointerCapture(e.pointerId); });
+  handle.addEventListener('pointerup', (e) => {
+    if (startY == null) return;
+    const dy = e.clientY - startY; startY = null;
+    if (Math.abs(dy) < 25) return; // dianggap klik
+    dragged = true;
+    const order = ['peek', 'half', 'full'];
+    const i = order.indexOf(startSheet) + (dy < 0 ? 1 : -1);
+    setSheet(order[Math.max(0, Math.min(2, i))]);
+    e.preventDefault();
+  });
+  setSheet('half');
+
+  // ---------- mulai ----------
+  buildRingButtons();
+  setRing(state.ring);
+  map.whenReady(() => setTimeout(() => map.invalidateSize(), 50));
+  addEventListener('resize', () => map.invalidateSize());
+})();

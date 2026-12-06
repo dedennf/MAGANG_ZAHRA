@@ -13,6 +13,7 @@ const RULES = {
   listings: { pk: 'id', notNull: ['nama', 'tipe', 'tahun', 'lat', 'lng', 'luas_tanah', 'harga_m2', 'harga_total'], check: { tipe: ['rumah', 'ruko', 'kavling'] } },
   models: { pk: 'id', notNull: ['nama', 'file', 'lat', 'lng', 'akuisisi', 'hotspots', 'urutan'] },
   rasters: { pk: 'id', notNull: ['nama', 'jenis', 'format', 'url', 'bounds', 'tms'], check: { jenis: ['ortho', 'dem'], format: ['image', 'tiles'] } },
+  fasilitas: { pk: 'id', notNull: ['kategori', 'tipe', 'nama', 'lat', 'lng', 'sumber', 'tampil', 'terverifikasi', 'disunting'], check: { sumber: ['osm', 'survei', 'brosur'] } },
 };
 const clone = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 
@@ -35,6 +36,7 @@ function createFakeSupabase() {
     constructor(table) { this.t = table; this.op = 'select'; this.eqs = []; this.ret = null; this.one = null; }
     select(cols) { if (this.op === 'select') this.cols = cols; else this.ret = cols || '*'; return this; }
     eq(c, v) { this.eqs.push([c, v]); return this; }
+    in(c, vs) { this.ins = [c, new Set(vs)]; return this; }
     order(c) { this.ord = c; return this; }
     range(a, b) { this.rng = [a, b]; return this; }
     limit(n) { this.lim = n; return this; }
@@ -58,7 +60,7 @@ function createFakeSupabase() {
       const tbl = db[this.t];
       if (!tbl) return { data: null, error: { code: 'PGRST205', message: `Could not find the table 'public.${this.t}' in the schema cache` } };
       const pk = RULES[this.t].pk;
-      const match = (r) => this.eqs.every(([c, v]) => r[c] === v);
+      const match = (r) => this.eqs.every(([c, v]) => r[c] === v) && (!this.ins || this.ins[1].has(r[this.ins[0]]));
       if (this.op === 'select') {
         let rows = [...tbl.values()].filter(match);
         if (this.ord) rows.sort((a, b) => (a[this.ord] < b[this.ord] ? -1 : a[this.ord] > b[this.ord] ? 1 : 0));

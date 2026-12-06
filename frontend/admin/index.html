@@ -55,6 +55,7 @@ npm start</pre>
         <button data-tab="grid"><svg viewBox="0 0 24 24"><path d="m12 2 5 3v6l-5 3-5-3V5l5-3Zm-6 11 5 3v6l-5-3v-6Zm12 0v6l-5 3v-6l5-3Z"/></svg>Grid harga</button>
         <button data-tab="model"><svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5Zm0 2.3 6.9 3.8L12 12 5.1 8.1 12 4.3Z"/></svg>Model 3D</button>
         <button data-tab="raster"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3V5Zm2 2v8l4-4 3 3 4-5 3 4V7H5Z"/></svg>Foto udara</button>
+        <button data-tab="vazza"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 1 7 7c0 5.2-7 13-7 13S5 14.2 5 9a7 7 0 0 1 7-7Zm0 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/></svg>Vazza</button>
         <button data-tab="konten"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5V3Zm2 2v14h10V8h-3V5H7Zm2 5h6v2H9v-2Zm0 4h6v2H9v-2Z"/></svg>Konten</button>
         <button data-tab="akun"><svg viewBox="0 0 24 24"><path d="M12 1 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-4Zm0 6a2 2 0 0 1 2 2v2h1v6H9v-6h1V9a2 2 0 0 1 2-2Z"/></svg>Akun</button>
       </nav>
@@ -255,14 +256,15 @@ npm start</pre>
                 <label class="f"><span>Jenis *</span><select name="jenis"><option value="ortho">Ortomosaik</option><option value="dem">DEM / elevasi</option></select></label>
                 <label class="f"><span>Nama</span><input name="nama" maxlength="150" /></label>
                 <label class="f"><span>Tanggal akuisisi</span><input name="tanggal" type="date" /></label>
-                <label class="f"><span>Format</span><select name="format"><option value="image">Gambar tunggal (PNG/JPG)</option><option value="tiles">Tile {z}/{x}/{y}</option></select></label>
-                <label class="f f--wide" data-show="image"><span>File gambar <em id="raster-file-note" class="muted small"></em></span><input type="file" name="file" accept=".png,.jpg,.jpeg,.webp" /></label>
+                <label class="f"><span>Format</span><select name="format"><option value="image">Gambar tunggal (GeoTIFF/PNG/JPG)</option><option value="tiles">Tile {z}/{x}/{y}</option></select></label>
+                <label class="f f--wide" data-show="image"><span>File foto udara <em id="raster-file-note" class="muted small"></em></span><input type="file" name="file" accept=".tif,.tiff,image/tiff,.png,.jpg,.jpeg,.webp" /></label>
+                <div class="f f--wide tiff-status" data-show="image" id="raster-tiff" hidden aria-live="polite"></div>
                 <label class="f f--wide" data-show="tiles"><span>Pola URL tile</span><input name="url" placeholder="uploads/tiles/ortho/{z}/{x}/{y}.png" /></label>
                 <label class="f" data-show="tiles"><span>Zoom maksimum</span><input name="max_zoom" inputmode="numeric" placeholder="21" /></label>
                 <label class="f check" data-show="tiles"><input type="checkbox" name="tms" /> Skema TMS (y terbalik)</label>
               </div>
               <fieldset class="fs"><legend>Batas koordinat (WGS84)</legend>
-                <p class="muted small">Isi dari <code>gdalinfo</code>, atau tekan "Gambar di peta" lalu klik dua pojok berseberangan.</p>
+                <p class="muted small">Terisi otomatis bila file GeoTIFF. Untuk PNG/JPG isi dari <code>gdalinfo</code>, atau tekan "Gambar di peta" lalu klik dua pojok berseberangan.</p>
                 <div class="form-grid form-grid--4">
                   <label class="f"><span>Utara (lat)</span><input name="n" inputmode="decimal" required /></label>
                   <label class="f"><span>Selatan (lat)</span><input name="s" inputmode="decimal" required /></label>
@@ -290,6 +292,70 @@ npm start</pre>
             <span class="progress" id="raster-progress" hidden><span></span></span>
           </div>
         </form>
+      </section>
+
+      <!-- ---------- VAZZA ---------- -->
+      <section class="tab" data-panel="vazza" hidden>
+        <header class="tab__head">
+          <div><h1>WebGIS Vazza Living</h1><p class="muted">Titik pusat, data wilayah, dan fasilitas publik untuk halaman <a href="/vazza/" target="_blank" rel="noopener">/vazza/</a>.</p></div>
+        </header>
+
+        <div class="card">
+          <h2 class="card__title">Lokasi dan wilayah</h2>
+          <form id="form-vazza" class="editor__grid">
+            <div class="form-grid">
+              <label class="f f--wide"><span>Nama lokasi</span><input name="nama" maxlength="150" /></label>
+              <label class="f"><span>Latitude titik pusat *</span><input name="lat" inputmode="decimal" required /></label>
+              <label class="f"><span>Longitude titik pusat *</span><input name="lng" inputmode="decimal" required /></label>
+              <label class="f"><span>Kota</span><input name="kota" maxlength="100" /></label>
+              <label class="f"><span>Kecamatan</span><input name="kecamatan" maxlength="100" /></label>
+              <label class="f"><span>Kelurahan</span><input name="kelurahan" maxlength="100" /></label>
+              <label class="f"><span>Sumber batas wilayah</span><input name="sumber_wilayah" maxlength="200" /></label>
+              <label class="f"><span>Jumlah penduduk (jiwa)</span><input name="penduduk" inputmode="numeric" placeholder="contoh 48.120" /></label>
+              <label class="f"><span>Kepadatan (jiwa/km²)</span><input name="kepadatan" inputmode="numeric" /></label>
+              <label class="f"><span>Usia produktif (%)</span><input name="usia_produktif" inputmode="decimal" /></label>
+              <label class="f"><span>Tahun data</span><input name="tahun" inputmode="numeric" /></label>
+              <label class="f f--wide"><span>Sumber data penduduk</span><input name="sumber_demografi" maxlength="300" placeholder="BPS Kota Tangerang Selatan, Kecamatan Pondok Aren Dalam Angka 2025" /></label>
+              <label class="f"><span>Radius ambil OSM (m)</span><input name="radius_osm" inputmode="numeric" /></label>
+              <p class="f--wide muted small" style="margin:0">Klik peta atau geser penanda untuk memindahkan titik pusat. Setelah titik pindah, tekan "Perbarui dari OSM" supaya fasilitas di sekitarnya ikut terambil.</p>
+              <p class="form-error f--wide" id="vazza-error" role="alert"></p>
+              <div class="form-actions f--wide"><button class="btn" type="submit">Simpan lokasi dan wilayah</button></div>
+            </div>
+            <div class="picker" id="vazza-picker"></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card__row">
+            <div><h2 class="card__title">Fasilitas publik</h2><p class="muted small" id="fs-count"></p></div>
+            <div class="tab__actions">
+              <button class="btn btn--ghost btn--sm" type="button" id="btn-osm">Perbarui dari OSM</button>
+              <button class="btn btn--sm" type="button" id="btn-add-fs">+ Tambah hasil survei</button>
+            </div>
+          </div>
+          <p class="osm-status" id="osm-status" aria-live="polite"></p>
+          <div class="toolbar">
+            <input type="search" id="fs-search" placeholder="Cari nama atau tipe..." aria-label="Cari fasilitas" />
+            <select id="fs-kat" aria-label="Filter kategori"><option value="">Semua kategori</option></select>
+            <select id="fs-filter" aria-label="Filter status">
+              <option value="">Semua sumber dan status</option>
+              <option value="osm">Dari OSM</option>
+              <option value="survei">Hasil survei</option>
+              <option value="tanpa-nama">Belum bernama</option>
+              <option value="belum-cek">Belum terverifikasi</option>
+              <option value="sembunyi">Disembunyikan</option>
+            </select>
+          </div>
+          <div class="table-scroll">
+            <table class="table table--admin">
+              <thead><tr><th>Nama</th><th>Kategori</th><th>Sumber</th><th class="num">Jarak</th><th>Status</th><th></th></tr></thead>
+              <tbody id="fs-body"></tbody>
+            </table>
+          </div>
+          <div class="pager"><span class="muted small" id="fs-info"></span>
+            <div class="pager__btns"><button class="btn btn--ghost btn--sm" id="fs-prev" type="button">Sebelumnya</button><button class="btn btn--ghost btn--sm" id="fs-next" type="button">Berikutnya</button></div>
+          </div>
+        </div>
       </section>
 
       <!-- ---------- KONTEN ---------- -->
@@ -347,6 +413,30 @@ npm start</pre>
     </form>
   </dialog>
 
+  <!-- ============ DIALOG FASILITAS ============ -->
+  <dialog class="dlg" id="dlg-fs">
+    <form method="dialog" class="dlg__body" id="form-fs">
+      <div class="editor__head"><h2 id="fs-form-title">Tambah fasilitas</h2><button class="btn btn--ghost btn--sm" value="cancel" formnovalidate>Tutup</button></div>
+      <p class="muted small" id="fs-osm-note" hidden></p>
+      <div class="editor__grid">
+        <div class="form-grid">
+          <label class="f"><span>Kategori *</span><select name="kategori" required></select></label>
+          <label class="f"><span>Tipe *</span><input name="tipe" required maxlength="60" list="fs-tipe-list" placeholder="Masjid, SD, Minimarket..." /></label>
+          <label class="f f--wide"><span>Nama *</span><input name="nama" required maxlength="150" /></label>
+          <label class="f"><span>Latitude *</span><input name="lat" inputmode="decimal" required /></label>
+          <label class="f"><span>Longitude *</span><input name="lng" inputmode="decimal" required /></label>
+          <label class="f f--wide"><span>Catatan survei</span><textarea name="catatan" rows="2" maxlength="500" placeholder="misalnya: dicek 12 Desember 2026, buka 24 jam"></textarea></label>
+          <label class="f check f--wide"><input type="checkbox" name="tampil" checked /> Tampilkan di peta</label>
+          <label class="f check f--wide"><input type="checkbox" name="terverifikasi" /> Sudah dicek di lapangan</label>
+        </div>
+        <div class="picker" id="fs-picker"></div>
+      </div>
+      <datalist id="fs-tipe-list"></datalist>
+      <p class="form-error" id="fs-error" role="alert"></p>
+      <div class="form-actions"><button class="btn" value="save" type="submit">Simpan</button></div>
+    </form>
+  </dialog>
+
   <!-- ============ DIALOG IMPORT ============ -->
   <dialog class="dlg dlg--sm" id="dlg-import">
     <form method="dialog" class="dlg__body" id="form-import">
@@ -367,6 +457,8 @@ npm start</pre>
 
   <script src="../vendor/leaflet/leaflet.js"></script>
   <script src="../vendor/model-viewer/model-viewer-umd.min.js"></script>
+  <script src="../vendor/geotiff/geotiff.min.js"></script>
+  <script src="../js/foto-udara.js"></script>
   <script src="admin.js"></script>
 </body>
 </html>

@@ -50,6 +50,11 @@ Sama dengan `frontend/data/models.json`: `{ meta, data: [{ id, nama, file, poste
 ## `GET /api/rasters`
 Sama dengan `frontend/data/rasters.json`: `{ meta, data: [{ id, nama, jenis: "ortho"|"dem", format: "image"|"tiles", url, bounds, tms?, max_zoom?, legenda?, tanggal }] }`.
 
+## `GET /api/vazza`
+Data WebGIS Vazza Living untuk `/vazza/` dan `/vazza/3d.html`:
+`{ meta: { osm: { diambil, radius_m, jumlah, server }, jumlah }, pengaturan: { nama, pusat: { lat, lng }, wilayah: { kota, kecamatan, kelurahan, sumber }, demografi: { penduduk, kepadatan, usia_produktif, tahun, sumber }, radius_osm }, fasilitas: [{ id, cat, type, nama, lat, lng, sumber: "osm"|"survei"|"brosur", terverifikasi }] }`.
+Hanya fasilitas yang tidak disembunyikan, urut dari yang terdekat. Bila gagal, halaman memakai data statis (`vazza-data.js`, `fasilitas-osm.js`).
+
 ---
 
 ## `GET /api/konten`
@@ -84,6 +89,10 @@ Error dikembalikan sebagai `{ "error": "pesan" }`.
 | PUT / DELETE | `/models/:id` | kirim `file` lama bila tidak diganti, `hapus_poster: true` untuk membuang poster |
 | POST | `/rasters` | JSON lapisan + `file_url` (gambar hasil unggahan) atau `format = "tiles"` + `url` |
 | PUT / DELETE | `/rasters/:id` | |
+| GET / PUT | `/vazza` | pengaturan lokasi, wilayah, demografi (GET juga memuat semua fasilitas, termasuk yang disembunyikan) |
+| POST | `/vazza/fasilitas` | tambah fasilitas `{ kategori, tipe, nama, lat, lng, catatan?, tampil?, terverifikasi? }`, sumber `survei` |
+| PUT / DELETE | `/vazza/fasilitas/:id` | ubah / hapus. Fasilitas OSM yang diubah ditandai `disunting` dan tidak ditimpa pembaruan OSM |
+| POST | `/vazza/osm` | ambil ulang dari OpenStreetMap di sekitar titik pusat (maksimal sekitar 50 detik) |
 
 ## Unggah file (dua langkah)
 Vercel membatasi body permintaan 4,5 MB, jadi file tidak dikirim lewat API.

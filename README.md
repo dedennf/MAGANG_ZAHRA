@@ -27,7 +27,8 @@ Data disimpan di **Supabase**: tabel Postgres untuk data, Supabase Storage untuk
 **1. Siapkan Supabase (sekali saja)**
 1. Buat proyek di https://supabase.com (paket gratis cukup).
 2. Buka **SQL Editor > New query**, tempel seluruh isi `supabase/schema.sql`, klik **Run**.
-   Aman dijalankan ulang. Tabel dikunci (RLS aktif tanpa policy), jadi hanya server yang bisa mengakses.
+   Aman dijalankan ulang. **Jalankan ulang setiap kali file ini berubah**, misalnya saat tabel `fasilitas`
+   untuk WebGIS Vazza ditambahkan. Tanpa itu, peta Vazza tetap tampil memakai data statis, tetapi menu Vazza di admin menampilkan pesan "Tabel database belum dibuat". Tabel dikunci (RLS aktif tanpa policy), jadi hanya server yang bisa mengakses.
 3. Buka **Project Settings > API** (atau **API Keys**), catat **Project URL** dan kunci
    **service_role** / **secret**. Kunci ini rahasia: jangan ditaruh di kode atau dibagikan.
 
