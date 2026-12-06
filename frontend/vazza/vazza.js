@@ -313,7 +313,6 @@
     tabs.forEach((t) => { const on = t.id === `tab-${id}`; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; });
     $$('[role="tabpanel"]').forEach((p) => { p.hidden = p.id !== `p-${id}`; });
     $('.panel__body').scrollTop = 0;
-    if (id === '3d') { const v = $('#mv'); if (v && v.dismissPoster) v.dismissPoster(); }
     if (innerWidth < 860 && sheet === 'peek') setSheet('half');
   }
   tabs.forEach((t, i) => {
@@ -368,12 +367,6 @@
     $('#dlg-unit').showModal();
   });
 
-  const mv = $('#mv');
-  mv.innerHTML += D.HOTSPOTS.map((h, i) => `<button class="hotspot" slot="hotspot-${i}" data-position="${h.posisi}" data-normal="${h.normal}" aria-label="${esc(h.label)}">${i + 1}<span class="hotspot__label">${esc(h.label)}</span></button>`).join('');
-  const toggleBtn = (id, fn) => $(id).addEventListener('click', (e) => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', String(on)); fn(on); });
-  toggleBtn('#mv-labels', (on) => mv.classList.toggle('hide-hotspots', !on));
-  toggleBtn('#mv-rotate', (on) => { mv.autoRotate = on; });
-  $('#mv-full').addEventListener('click', () => { const w = $('.mv'); (document.fullscreenElement ? document.exitFullscreen() : w.requestFullscreen?.())?.catch?.(() => {}); });
 
   // ======================================================
   // MODE PRESENTASI, TENTANG, TOAST

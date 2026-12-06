@@ -31,6 +31,10 @@
     </label>
 
     <span class="proto-pill" title="Titik pusat, nama, dan posisi fasilitas di versi ini masih data contoh">Data contoh</span>
+    <a class="btn btn--ghost top__3d" href="3d.html">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 2.3L5.4 8 12 11.7 18.6 8 12 4.3ZM5 9.7v6.1l6 3.4v-6.2L5 9.7Zm14 0-6 3.3v6.2l6-3.4V9.7Z"/></svg>
+      <span>Rumah 3D</span>
+    </a>
     <button class="btn btn--ghost top__about" type="button" data-open-about>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm-1 7h2v6h-2v-6Zm0-4h2v2h-2V7Z"/></svg>
       <span>Tentang &amp; metode</span>
@@ -107,9 +111,6 @@
         </button>
         <button role="tab" id="tab-proyek" aria-controls="p-proyek" aria-selected="false" tabindex="-1">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 10v11h6.5v-6h5v6H21V10l-9-7Z"/></svg>Proyek
-        </button>
-        <button role="tab" id="tab-3d" aria-controls="p-3d" aria-selected="false" tabindex="-1">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 2.3L5.4 8 12 11.7 18.6 8 12 4.3ZM5 9.7v6.1l6 3.4v-6.2L5 9.7Zm14 0-6 3.3v6.2l6-3.4V9.7Z"/></svg>Rumah 3D
         </button>
       </div>
 
@@ -230,7 +231,7 @@
               <h2 class="serif">Vazza Living at Graha Raya</h2>
               <p class="muted">Cluster rumah dua lantai di kawasan Graha Raya, Serpong Utara, Tangerang Selatan, dikelola PT Jaya Real Property. Titik ini menjadi pusat analisis radius di peta.</p>
               <div class="hero__cta">
-                <button class="btn btn--primary" type="button" data-goto-tab="3d">Lihat rumah 3D</button>
+                <a class="btn btn--primary" href="3d.html">Buka rumah contoh 3D</a>
                 <button class="btn btn--ghost" type="button" data-goto-tab="fasilitas">Lihat analisis fasilitas</button>
               </div>
             </div>
@@ -240,35 +241,6 @@
             <div class="card__head"><h2>Tipe unit</h2><span class="tag">perlu verifikasi JRP</span></div>
             <div class="units" id="units"></div>
             <p class="note">Spesifikasi Pearl dari brosur resmi, tipe lain dari listing publik. Harga tidak ditampilkan karena di luar cakupan analisis.</p>
-          </div>
-        </section>
-
-        <!-- ---------- TAB RUMAH 3D ---------- -->
-        <section role="tabpanel" id="p-3d" aria-labelledby="tab-3d" hidden>
-          <div class="card card--3d">
-            <div class="card__head"><h2>Rumah contoh 3D</h2><span class="tag">model sementara</span></div>
-            <div class="mv">
-              <model-viewer id="mv" loading="lazy" src="../models/rumah-contoh.glb" alt="Model 3D rumah contoh" camera-controls auto-rotate auto-rotate-delay="1500" rotation-per-second="18deg" shadow-intensity="1" exposure="1" environment-image="neutral" ar ar-modes="webxr scene-viewer quick-look" camera-orbit="35deg 72deg auto" interaction-prompt="auto" touch-action="pan-y">
-                <button slot="ar-button" class="btn btn--primary btn--sm mv__ar">Lihat di ruanganmu (AR)</button>
-              </model-viewer>
-              <div class="mv__tools">
-                <button class="chip chip--sm" type="button" id="mv-labels" aria-pressed="true">Label</button>
-                <button class="chip chip--sm" type="button" id="mv-rotate" aria-pressed="true">Putar otomatis</button>
-                <button class="chip chip--sm" type="button" id="mv-full">Layar penuh</button>
-              </div>
-            </div>
-            <p class="note">Putar dengan satu jari atau tetikus, cubit atau gulir untuk memperbesar. Angka di model menandai bagian rumah.</p>
-          </div>
-
-          <div class="card">
-            <div class="card__head"><h2>Tentang model ini</h2><span class="tag">sementara</span></div>
-            <dl class="kv">
-              <div><dt>Objek</dt><dd>Rumah contoh bentuk sederhana</dd></div>
-              <div><dt>Format</dt><dd>glTF biner (.glb)</dd></div>
-              <div><dt>Status</dt><dd>Model sementara</dd></div>
-              <div><dt>Rencana akhir</dt><dd>Fotogrametri drone, Agisoft Metashape</dd></div>
-            </dl>
-            <p class="note">Tombol AR muncul di HP yang mendukung, untuk menaruh model rumah di ruangan sekitar.</p>
           </div>
         </section>
       </div>
@@ -335,7 +307,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="../vendor/leaflet/leaflet.js"></script>
-  <script src="../vendor/model-viewer/model-viewer-umd.min.js"></script>
   <script src="vazza-data.js"></script>
   <script src="vazza.js"></script>
 </body>

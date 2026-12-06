@@ -80,7 +80,7 @@ svg { fill: currentColor; flex: none; }
 .panel__body { flex: 1; overflow-y: auto; padding: .9rem .9rem 1.5rem; overscroll-behavior: contain; }
 
 /* ---------- tab ---------- */
-.tabs { display: grid; grid-template-columns: repeat(4, 1fr); background: #fff; border-bottom: 1px solid var(--line); }
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); background: #fff; border-bottom: 1px solid var(--line); }
 .tabs button { display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .6rem .25rem .55rem; border: 0; background: none; font-size: .8rem; font-weight: 700; color: var(--ink-3); border-bottom: 3px solid transparent; min-height: 58px; letter-spacing: .02em; text-transform: uppercase; }
 .tabs button svg { width: 22px; height: 22px; }
 .tabs button:hover { color: var(--ink); }
@@ -265,7 +265,8 @@ svg { fill: currentColor; flex: none; }
 @media (max-width: 860px) {
   :root { --top-h: 58px; }
   .top { gap: .6rem; padding: 0 .7rem; }
-  .brand__text span, .top__about span { display: none; }
+  .brand__text span, .top__about span, .top__3d span { display: none; }
+  .top__3d { padding: 0; width: 40px; height: 40px; min-height: 0; justify-content: center; border-radius: 12px; flex: none; }
   .top__about { padding: 0; width: 40px; height: 40px; min-height: 0; justify-content: center; border-radius: 12px; flex: none; }
   .search { max-width: none; height: 40px; }
   .app { grid-template-columns: 1fr; }
@@ -383,7 +384,7 @@ svg { fill: currentColor; flex: none; }
 .about__credit { padding-top: .8rem; border-top: 1px solid var(--line); font-size: .8rem; color: var(--ink-3); }
 @media (max-width: 860px) {
   .ringcfg { position: fixed; z-index: 1200; left: 0; right: 0; bottom: 0; width: auto; margin: 0; border-radius: 20px 20px 0 0; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); box-shadow: 0 -10px 40px rgba(15, 31, 42, .25); }
-  .top__about { padding: 0; width: 40px; height: 40px; min-height: 0; justify-content: center; border-radius: 12px; }
+  .top__about, .top__3d { padding: 0; width: 40px; height: 40px; min-height: 0; justify-content: center; border-radius: 12px; }
 }
 .brand, .brand__logo { flex: none; }
 .ringbar { min-width: 0; flex: 0 1 auto; }
@@ -410,4 +411,5 @@ svg { fill: currentColor; flex: none; }
   .tabs button { font-size: .72rem; gap: .3rem; padding: 0 .2rem; }
   .card--3d .mv model-viewer { height: 42vh; }
 }
-@media (max-width: 420px) { .tabs button svg { display: none; } }
+.top__3d { flex: none; gap: .4rem; }
+.top__3d svg { width: 18px; height: 18px; }
