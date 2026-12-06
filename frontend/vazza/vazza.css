@@ -80,7 +80,7 @@ svg { fill: currentColor; flex: none; }
 .panel__body { flex: 1; overflow-y: auto; padding: .9rem .9rem 1.5rem; overscroll-behavior: contain; }
 
 /* ---------- tab ---------- */
-.tabs { display: grid; grid-template-columns: repeat(3, 1fr); background: #fff; border-bottom: 1px solid var(--line); }
+.tabs { display: grid; grid-template-columns: repeat(4, 1fr); background: #fff; border-bottom: 1px solid var(--line); }
 .tabs button { display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .6rem .25rem .55rem; border: 0; background: none; font-size: .8rem; font-weight: 700; color: var(--ink-3); border-bottom: 3px solid transparent; min-height: 58px; letter-spacing: .02em; text-transform: uppercase; }
 .tabs button svg { width: 22px; height: 22px; }
 .tabs button:hover { color: var(--ink); }
@@ -397,3 +397,17 @@ svg { fill: currentColor; flex: none; }
 }
 .search { min-width: 0; flex: 1 1 auto; }
 .ringbar .seg button { flex: none; }
+
+/* tab rumah 3D */
+.card--3d { padding: .8rem; }
+.card--3d .mv model-viewer { height: min(56vh, 460px); }
+.maker { display: grid; gap: .15rem; padding: .8rem .9rem; border-radius: 12px; background: var(--primary-50); }
+.maker p { margin: 0; }
+.maker__name { font-family: var(--serif); font-size: 1.25rem; font-weight: 700; color: var(--ink); }
+.maker__meta { font-size: .84rem; color: var(--ink-2); }
+.credit { margin-top: 1rem; padding-top: .7rem; border-top: 1px solid var(--line); }
+@media (max-width: 860px) {
+  .tabs button { font-size: .72rem; gap: .3rem; padding: 0 .2rem; }
+  .card--3d .mv model-viewer { height: 42vh; }
+}
+@media (max-width: 420px) { .tabs button svg { display: none; } }

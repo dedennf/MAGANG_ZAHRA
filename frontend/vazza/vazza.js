@@ -313,6 +313,7 @@
     tabs.forEach((t) => { const on = t.id === `tab-${id}`; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; });
     $$('[role="tabpanel"]').forEach((p) => { p.hidden = p.id !== `p-${id}`; });
     $('.panel__body').scrollTop = 0;
+    if (id === '3d') { const v = $('#mv'); if (v && v.dismissPoster) v.dismissPoster(); }
     if (innerWidth < 860 && sheet === 'peek') setSheet('half');
   }
   tabs.forEach((t, i) => {
@@ -384,6 +385,10 @@
     setTimeout(() => map.invalidateSize(), 250);
   });
   $('#about-ncat').textContent = D.CATEGORIES.length;
+  const P = D.PEMBUAT;
+  $('#maker').innerHTML = `<p class="maker__name">${esc(P.nama)}</p><p class="maker__meta">${esc(P.peran)} · ${esc(P.kampus)}</p>
+    <p class="maker__meta">Output kegiatan magang di ${esc(P.tempat)}, ${P.tahun}${P.pembimbing ? `<br>Pembimbing: ${esc(P.pembimbing)}` : ''}</p>`;
+  $('#credit-line').innerHTML = `Dibuat oleh <b>${esc(P.nama)}</b> (${esc(P.kampus)}) sebagai output magang di ${esc(P.tempat)}, ${P.tahun}.`;
   $$('[data-open-about]').forEach((a) => a.addEventListener('click', () => $('#dlg-about').showModal()));
 
   // ======================================================

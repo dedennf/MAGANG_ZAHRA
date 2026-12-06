@@ -112,6 +112,17 @@
     ],
   };
 
+  // Identitas pembuat, tampil di dialog "Tentang & metode" dan di bawah panel.
+  // Lengkapi nama lengkap, NIM, dan pembimbing sesuai laporan magang.
+  const PEMBUAT = {
+    nama: 'Zahra',
+    peran: 'Mahasiswa magang',
+    kampus: 'Universitas Pendidikan Indonesia',
+    tempat: 'PT Jaya Real Property',
+    pembimbing: '',
+    tahun: 2026,
+  };
+
   const HOTSPOTS = [
     { posisi: '0m 7.2m -1.5m', normal: '0m 1m 0m', label: 'Atap pelana' },
     { posisi: '1.6m 1.4m 5.1m', normal: '0m 0m 1m', label: 'Pintu utama' },
@@ -119,5 +130,5 @@
     { posisi: '-1m 0.1m 7m', normal: '0m 1m 0m', label: 'Carport' },
   ];
 
-  window.VAZZA = { CENTER, CATEGORIES, RINGS, RING_LIMIT, FACILITIES, FLOOD, UNITS, BROSUR, HOTSPOTS, DEFAULT_RING: 2000 };
+  window.VAZZA = { CENTER, CATEGORIES, RINGS, RING_LIMIT, FACILITIES, FLOOD, UNITS, BROSUR, PEMBUAT, HOTSPOTS, DEFAULT_RING: 2000 };
 })();
