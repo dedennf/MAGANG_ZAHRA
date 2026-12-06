@@ -49,16 +49,18 @@ function classify(t) {
   if (t.highway === 'bus_stop') return ['transportasi', has(nm, /transjakarta|tj\b/) ? 'Halte TransJakarta' : 'Halte bus'];
 
   if (a === 'kindergarten' || (a === 'school' && has(nm, /\b(tk|paud|ra|kb)\b|taman kanak/))) return ['pendidikan', 'TK'];
-  if (a === 'university' || a === 'college') return ['pendidikan', 'Kampus'];
-  if (a === 'school') {
+  if (a === 'school' || a === 'university' || a === 'college') {
     if (has(nm, /\b(sma|smk|ma|man|sman|smkn|slta)\b/)) return ['pendidikan', 'SMA'];
     if (has(nm, /\b(smp|mts|smpn|sltp)\b/)) return ['pendidikan', 'SMP'];
     if (has(nm, /\b(sd|sdn|sdit|mi|min)\b|sekolah dasar/)) return ['pendidikan', 'SD'];
+    if (a !== 'school') return ['pendidikan', 'Kampus'];
     return ['pendidikan', 'Sekolah'];
   }
 
-  if (a === 'hospital') return ['kesehatan', 'Rumah sakit'];
-  if ((a === 'clinic' || a === 'doctors') && has(nm, /puskesmas/)) return ['kesehatan', 'Puskesmas'];
+  // nama lebih bisa dipercaya daripada tag: banyak bidan dan puskesmas ditandai hospital
+  if ((a === 'hospital' || a === 'clinic' || a === 'doctors') && has(nm, /puskesmas/)) return ['kesehatan', 'Puskesmas'];
+  if (a === 'hospital' && !has(nm, /bidan|klinik|praktek|praktik|dokter|dr\./)) return ['kesehatan', 'Rumah sakit'];
+  if (a === 'hospital') return ['kesehatan', 'Klinik'];
   if (a === 'clinic' || a === 'doctors') return ['kesehatan', 'Klinik'];
   if (a === 'pharmacy') return ['kesehatan', 'Apotek'];
 
@@ -69,17 +71,23 @@ function classify(t) {
     if (r === 'buddhist') return ['ibadah', 'Vihara'];
     if (r === 'hindu') return ['ibadah', 'Pura'];
     if (r === 'confucian' || r === 'taoist' || r === 'chinese_folk') return ['ibadah', 'Klenteng'];
+    if (has(nm, /gereja|church|paroki/)) return ['ibadah', 'Gereja'];
+    if (has(nm, /masjid|mesjid/)) return ['ibadah', 'Masjid'];
+    if (has(nm, /mus(h)?all?a|mushol/)) return ['ibadah', 'Musala'];
+    if (has(nm, /vihara|wihara/)) return ['ibadah', 'Vihara'];
+    if (has(nm, /\bpura\b/)) return ['ibadah', 'Pura'];
     return ['ibadah', 'Tempat ibadah'];
   }
 
-  if (a === 'marketplace') return ['belanja', 'Pasar'];
+  // amenity=marketplace kadang dipakai untuk toko biasa, jadi wajib bernama pasar
+  if (a === 'marketplace') return has(nm, /pasar|market/) ? ['belanja', 'Pasar'] : null;
   if (sh === 'mall' || sh === 'department_store') return ['belanja', 'Pusat belanja'];
   if (sh === 'supermarket') return ['belanja', 'Supermarket'];
   if (sh === 'convenience') return ['belanja', 'Minimarket'];
 
   if (a === 'townhall' || t.office === 'government') {
-    if (has(nm, /kecamatan/)) return ['layanan', 'Kantor kecamatan'];
-    if (has(nm, /kelurahan|desa/)) return ['layanan', 'Kantor kelurahan'];
+    if (has(nm, /kecamatan|\bcamat\b/)) return ['layanan', 'Kantor kecamatan'];
+    if (has(nm, /kelurahan|\blurah\b|desa/)) return ['layanan', 'Kantor kelurahan'];
     if (a === 'townhall') return ['layanan', 'Kantor pemerintahan'];
     return nm ? ['layanan', 'Kantor pemerintahan'] : null;
   }
