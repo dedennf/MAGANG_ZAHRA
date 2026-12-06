@@ -50,8 +50,25 @@ async function updateIdentity(body) {
 function rowToModel(r) {
   return {
     id: r.id, nama: r.nama, file: r.file, poster: r.poster || '', lat: r.lat, lng: r.lng, tipe: r.tipe,
-    deskripsi: r.deskripsi || '', akuisisi: r.akuisisi || {}, hotspots: r.hotspots || [],
+    deskripsi: r.deskripsi || '', akuisisi: tanpaKamera(r.akuisisi), hotspots: r.hotspots || [],
+    kamera: r.akuisisi?.kamera || null,
   };
+}
+// Sudut kamera awal (titik putar di objek utama) disimpan di kolom akuisisi (jsonb) supaya
+// tabel models di Supabase tidak perlu kolom baru. Di API ia tampil terpisah sebagai "kamera".
+function tanpaKamera(ak) { const o = { ...(ak || {}) }; delete o.kamera; return o; }
+const VEC = /^-?\d+(\.\d+)?(e-?\d+)?m? -?\d+(\.\d+)?(e-?\d+)?m? -?\d+(\.\d+)?(e-?\d+)?m?$/i;
+const ORBIT = /^-?\d+(\.\d+)?deg -?\d+(\.\d+)?deg \d+(\.\d+)?(e-?\d+)?m$/i;
+const FOV = /^\d+(\.\d+)?deg$/i;
+function cleanKamera(k) {
+  if (!k || typeof k !== 'object') return null;
+  const t = String(k.target || '').trim(), o = String(k.orbit || '').trim(), f = String(k.fov || '').trim();
+  if (t && !VEC.test(t)) throw new ValidationError('Titik putar kamera tidak valid (format: "x y z" dalam meter).');
+  const out = {};
+  if (t) out.target = t;
+  if (ORBIT.test(o)) out.orbit = o;
+  if (FOV.test(f)) out.fov = f;
+  return Object.keys(out).length ? out : null;
 }
 async function listModels() {
   await ensureSeeded();
@@ -65,7 +82,7 @@ async function getModel(id) {
 function cleanModel(b, existing) {
   const ak = b.akuisisi || {};
   const hs = Array.isArray(b.hotspots) ? b.hotspots : [];
-  const vec = /^-?\d+(\.\d+)?(e-?\d+)?m? -?\d+(\.\d+)?(e-?\d+)?m? -?\d+(\.\d+)?(e-?\d+)?m?$/i;
+  const vec = VEC;
   return {
     id: existing?.id || safeId(b.id, 'M3D'),
     nama: str(b.nama, 150) || (() => { throw new ValidationError('Nama model wajib diisi.'); })(),
@@ -81,6 +98,7 @@ function cleanModel(b, existing) {
       gsd_cm: num(ak.gsd_cm, 'GSD', { min: 0, desimal: true }),
       jumlah_face: num(ak.jumlah_face, 'Jumlah face', { min: 0 }),
       software: str(ak.software, 100) || 'Agisoft Metashape',
+      ...(cleanKamera(b.kamera) ? { kamera: cleanKamera(b.kamera) } : {}),
     },
     hotspots: hs.slice(0, 30).map((h, i) => {
       const label = str(h.label, 80);

@@ -126,6 +126,18 @@ test('unggah model GLB: tolak file palsu, terima GLB asli, file tersaji', async 
   const e = await call('PUT', '/api/admin/models/M-UJI', { nama: 'Rumah Uji 2', lat: -6.27, lng: 106.72, file: r.body.file });
   assert.equal(e.status, 200, JSON.stringify(e.body));
   assert.equal(e.body.file, r.body.file);
+  assert.equal(e.body.kamera, null);
+
+  // titik putar kamera di objek utama: tersimpan tanpa kolom baru, tidak bocor ke data akuisisi
+  const kam = { target: '1.5m 3m -2m', orbit: '30deg 65deg 18.5m', fov: '30deg' };
+  const c = await call('PUT', '/api/admin/models/M-UJI', { nama: 'Rumah Uji 2', lat: -6.27, lng: 106.72, file: r.body.file, kamera: kam, akuisisi: { wahana: 'DJI' } });
+  assert.equal(c.status, 200, JSON.stringify(c.body));
+  assert.deepEqual(c.body.kamera, kam);
+  assert.equal(c.body.akuisisi.kamera, undefined);
+  assert.equal(c.body.akuisisi.wahana, 'DJI');
+  const pubM = (await call('GET', '/api/models')).body.data.find((m) => m.id === 'M-UJI');
+  assert.deepEqual(pubM.kamera, kam);
+  assert.equal((await call('PUT', '/api/admin/models/M-UJI', { nama: 'X', lat: -6.27, lng: 106.72, file: r.body.file, kamera: { target: 'atap' } })).status, 400);
 
   assert.equal((await call('DELETE', '/api/admin/models/M-UJI')).status, 200);
   assert.equal((await fetch(fileUrl(r.body.file))).status, 404, 'file ikut terhapus');
