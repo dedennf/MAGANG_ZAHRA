@@ -35,7 +35,7 @@ Satu paket untuk halaman peta dan halaman 3D:
 ```
 
 `inarisk` adalah cuplikan indeks bahaya inaRISK BNPB. `grid.lapisan` berisi satu grid per jenis bahaya
-(`banjir`, `banjir_bandang`, `cuaca_ekstrem`, `tanah_longsor`, `gempabumi`, `kekeringan`). Tiap grid berisi `sisi x sisi` karakter, baris pertama
+(`banjir`, `cuaca_ekstrem`, `gempabumi`, `kekeringan`). Tiap grid berisi `sisi x sisi` karakter, baris pertama
 paling utara: spasi berarti di luar lingkaran radius, `0` tidak terpetakan (NoData), `1` rendah (0 sampai 0,333),
 `2` sedang (0,334 sampai 0,666), `3` tinggi (0,667 sampai 1). Jenis yang gagal diambil tidak ada di `lapisan`. `titik`
 berisi nilai beberapa jenis bahaya tepat di titik pusat (`kelas: null` berarti gagal diambil). `cadangan: true`

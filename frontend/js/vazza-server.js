@@ -12,7 +12,7 @@
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 4000); // jangan biarkan peta menunggu terlalu lama
     try {
-      const res = await fetch('/api/vazza', { cache: 'no-store', signal: ctl.signal });
+      const res = await fetch('/api/vazza', { signal: ctl.signal });
       if (!res.ok) return;
       const j = await res.json();
       const p = j.pengaturan || {};

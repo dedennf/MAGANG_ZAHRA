@@ -154,14 +154,18 @@
   map.on('zoomend', drawRings);
 
   // ---------- fasilitas ----------
+  // Ratusan fasilitas digambar sebagai titik di satu kanvas (jauh lebih ringan daripada ratusan elemen HTML
+  // saat peta digeser atau di-zoom). Hanya fasilitas terdekat per kategori yang memakai ikon HTML.
+  // Penanda dibuat sekali, lalu hanya gaya dan keterlihatannya yang diperbarui.
   const facLayer = L.layerGroup().addTo(map);
+  const facCanvas = L.canvas({ padding: 0.5, tolerance: matchMedia('(pointer: coarse)').matches ? 10 : 4 });
   const markers = {};
-  function facIcon(f, nearest) {
+  function facIcon(f) {
     const c = CAT[f.cat];
     return L.divIcon({
-      className: `fac${nearest ? ' fac--near' : ''}${state.selected === f.id ? ' is-selected' : ''}`,
-      iconSize: nearest ? [30, 30] : [18, 18], iconAnchor: nearest ? [15, 15] : [9, 9],
-      html: `<span style="--c:${c.color}">${icon(c.icon, nearest ? 16 : 10)}</span>`,
+      className: `fac fac--near${state.selected === f.id ? ' is-selected' : ''}`,
+      iconSize: [30, 30], iconAnchor: [15, 15],
+      html: `<span style="--c:${c.color}">${icon(c.icon, 16)}</span>`,
     });
   }
   function nearestPerCat() {
@@ -172,16 +176,35 @@
   const NEAREST = nearestPerCat();
   const nearestIds = new Set(Object.values(NEAREST).map((f) => f.id));
 
-  function drawFacilities() {
-    facLayer.clearLayers();
-    FAC.forEach((f) => {
-      if (!state.cats.has(f.cat)) return;
-      const m = L.marker([f.lat, f.lng], { icon: facIcon(f, nearestIds.has(f.id)), title: f.nama, riseOnHover: true, opacity: f.jarak <= state.ring ? 1 : 0.45 });
-      m.bindTooltip(`<b>${esc(f.nama)}</b><br>${esc(CAT[f.cat].label)} · ${fmtDist(f.jarak)}`, { direction: 'top', offset: [0, -8] });
-      m.on('click', () => select(f.id, { fly: false }));
-      m.addTo(facLayer);
-      markers[f.id] = m;
-    });
+  function gayaTitik(f) {
+    const pilih = state.selected === f.id, dalam = f.jarak <= state.ring;
+    return {
+      radius: pilih ? 9 : 5.5, weight: pilih ? 3 : 1.5, color: pilih ? '#0b1d24' : '#fff',
+      fillColor: CAT[f.cat].color, fillOpacity: dalam || pilih ? 1 : 0.4, opacity: dalam || pilih ? 1 : 0.5,
+    };
+  }
+  function buatPenanda(f) {
+    const m = nearestIds.has(f.id)
+      ? L.marker([f.lat, f.lng], { icon: facIcon(f), title: f.nama, riseOnHover: true, zIndexOffset: 500 })
+      : L.circleMarker([f.lat, f.lng], { renderer: facCanvas, ...gayaTitik(f) });
+    m.bindTooltip(() => `<b>${esc(f.nama)}</b><br>${esc(CAT[f.cat].label)} · ${fmtDist(f.jarak)}`, { direction: 'top', offset: [0, -8] });
+    m.on('click', (e) => { L.DomEvent.stop(e); select(f.id, { fly: false }); });
+    m._gaya = '';
+    return m;
+  }
+  function perbaruiPenanda(f) {
+    const m = markers[f.id] || (markers[f.id] = buatPenanda(f));
+    if (!state.cats.has(f.cat)) { if (facLayer.hasLayer(m)) facLayer.removeLayer(m); return; }
+    if (!facLayer.hasLayer(m)) facLayer.addLayer(m);
+    const kunci = `${state.selected === f.id ? 1 : 0}${f.jarak <= state.ring ? 1 : 0}`;
+    if (m._gaya === kunci) return; // tidak berubah: jangan gambar ulang
+    m._gaya = kunci;
+    if (m instanceof L.CircleMarker) { m.setStyle(gayaTitik(f)); if (state.selected === f.id) m.bringToFront(); } else { m.setIcon(facIcon(f)); m.setOpacity(f.jarak <= state.ring ? 1 : 0.45); }
+  }
+  function drawFacilities() { FAC.forEach(perbaruiPenanda); }
+  /** Ganti penanda terpilih tanpa menyentuh ratusan penanda lain. */
+  function tandaiPilihan(lama, baru) {
+    [lama, baru].forEach((id) => { const f = id && FAC.find((x) => x.id === id); if (f) perbaruiPenanda(f); });
   }
 
   // ---------- garis jarak ke fasilitas terpilih ----------
@@ -196,6 +219,7 @@
   }
   const lineLayer = L.layerGroup().addTo(map);
   function select(id, { fly = true } = {}) {
+    const lama = state.selected;
     state.selected = id;
     lineLayer.clearLayers();
     const f = FAC.find((x) => x.id === id);
@@ -208,7 +232,7 @@
     let sisa = f.jarak / 2, mid = pts[pts.length >> 1];
     for (let k = 1; k < pts.length; k++) { const d = haversine(pts[k - 1], pts[k]); if (d >= sisa) { const t = d ? sisa / d : 0; mid = [pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * t, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * t]; break; } sisa -= d; }
     L.marker(mid, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'dist-label', iconSize: null, html: `<b>${fmtDist(f.jarak)}</b><span>${VIA}</span>` }) }).addTo(lineLayer);
-    drawFacilities();
+    tandaiPilihan(lama, id);
     tampilInfo(f);
     const batas = garisRute.getBounds().extend(D.CENTER);
     // klik penanda di peta: peta hanya bergeser bila rutenya tidak terlihat utuh
@@ -235,15 +259,24 @@
     const nw = map.latLngToContainerPoint(b.getNorthWest()), se = map.latLngToContainerPoint(b.getSouthEast());
     return nw.x >= p.paddingTopLeft[0] && nw.y >= p.paddingTopLeft[1] && se.x <= sz.x - p.paddingBottomRight[0] && se.y <= sz.y - p.paddingBottomRight[1];
   }
-  function clearSelection() { state.selected = null; lineLayer.clearLayers(); facInfo.hidden = true; $$('[data-fac].is-selected').forEach((el) => el.classList.remove('is-selected')); drawFacilities(); }
+  function clearSelection() {
+    if (!state.selected && facInfo.hidden) return; // klik peta biasa: tidak ada yang perlu dibersihkan
+    const lama = state.selected;
+    state.selected = null; lineLayer.clearLayers(); facInfo.hidden = true;
+    $$('[data-fac].is-selected').forEach((el) => el.classList.remove('is-selected'));
+    tandaiPilihan(lama, null);
+  }
   map.on('click', clearSelection);
 
   // ---------- bahaya bencana inaRISK BNPB (cuplikan grid 100 m, satu lapisan per jenis bahaya) ----------
+  const TIDAK_DIPAKAI = ['banjir_bandang', 'tanah_longsor']; // di luar cakupan kawasan
   const normal = (d) => {
     if (!d || !d.grid) return null;
-    if (d.grid.lapisan) return d;
-    const { kelas, ...g } = d.grid;
-    return { ...d, grid: { ...g, lapisan: typeof kelas === 'string' ? { banjir: kelas } : {} } };
+    if (!d.grid.lapisan) {
+      const { kelas, ...g } = d.grid;
+      d = { ...d, grid: { ...g, lapisan: typeof kelas === 'string' ? { banjir: kelas } : {} } };
+    }
+    return { ...d, titik: (d.titik || []).filter((t) => !TIDAK_DIPAKAI.includes(t.id)) };
   };
   const IR = normal(D.INARISK);
   const RISK_C = { 0: '#cbd5e1', 1: '#38a169', 2: '#f2b632', 3: '#d64545' };
@@ -355,7 +388,7 @@
   }
 
   // ======================================================
-  // FOTO UDARA (GeoTIFF): dari server dan pratinjau lokal
+  // FOTO UDARA (GeoTIFF diolah di admin): lapisan dari server
   // ======================================================
   map.createPane('rasterPane').style.zIndex = 350; // di atas peta dasar, di bawah poligon dan penanda
   const RAS = { ortho: null, dem: null };        // { layer, meta, lokal, url }
@@ -415,7 +448,7 @@
   $('#btn-drone-show').addEventListener('click', () => flyToRaster(RAS.ortho ? 'ortho' : 'dem'));
 
   // lapisan tersimpan di server (diunggah lewat admin). Di server statis tanpa API cukup dilewati.
-  fetch('/api/rasters', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+  fetch('/api/rasters').then((r) => (r.ok ? r.json() : null)).then((j) => {
     // pilih satu per jenis: yang cakupannya meliputi Vazza Living atau berjarak paling jauh 3 km dari tepinya
     // (lapisan lain di server, misalnya contoh kawasan Bintaro, diabaikan). Jarak diukur ke tepi cakupan,
     // bukan ke titik tengahnya, karena DEM seperti DEMNAS jauh lebih luas dari foto drone.

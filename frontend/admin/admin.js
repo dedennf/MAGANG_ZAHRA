@@ -180,7 +180,7 @@
   let pickerM;
 
   async function loadModels() {
-    mdl.all = (await fetch('/api/models', { cache: 'no-store' }).then((r) => r.json())).data;
+    mdl.all = (await fetch(`/api/models?segar=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json())).data;
     $('#model-list').innerHTML = mdl.all.map((m) => `
       <article class="item">
         <div class="item__thumb">${m.poster ? `<img src="${esc(abs(m.poster))}" alt="">` : `<model-viewer src="${esc(abs(m.file))}" camera-orbit="35deg 70deg auto" interaction-prompt="none" disable-zoom disable-pan environment-image="neutral"></model-viewer>`}</div>
@@ -418,7 +418,7 @@
   let mapR, rectR, overlayR;
 
   async function loadRasters() {
-    rs.all = (await fetch('/api/rasters', { cache: 'no-store' }).then((r) => r.json())).data;
+    rs.all = (await fetch(`/api/rasters?segar=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json())).data;
     $('#raster-list').innerHTML = rs.all.map((r) => `
       <article class="item">
         <div class="item__thumb">${r.format === 'image' ? `<img src="${esc(abs(r.url))}" alt="">` : '<span>Tile {z}/{x}/{y}</span>'}</div>

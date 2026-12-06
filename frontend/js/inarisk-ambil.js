@@ -25,12 +25,14 @@
   const BATCH = 1000;
   const DI_NODE = typeof window === 'undefined';
 
-  /** Jenis bahaya yang dicek di titik pusat. Nama layanan sudah dicek ada di server BNPB. */
+  /**
+   * Jenis bahaya yang dicek di titik pusat. Nama layanan sudah dicek ada di server BNPB.
+   * Banjir bandang dan tanah longsor tidak dipakai karena di luar cakupan kawasan ini (dataran rendah
+   * Tangerang, bukan lereng atau alur sungai berhulu pegunungan).
+   */
   const BAHAYA = [
     { id: 'banjir', label: 'Banjir', layanan: 'INDEKS_BAHAYA_BANJIR' },
-    { id: 'banjir_bandang', label: 'Banjir bandang', layanan: 'INDEKS_BAHAYA_BANJIRBANDANG' },
     { id: 'cuaca_ekstrem', label: 'Cuaca ekstrem', layanan: 'INDEKS_BAHAYA_CUACAEKSTRIM' },
-    { id: 'tanah_longsor', label: 'Tanah longsor', layanan: 'INDEKS_BAHAYA_TANAHLONGSOR' },
     { id: 'gempabumi', label: 'Gempa bumi', layanan: 'INDEKS_BAHAYA_GEMPABUMI' },
     { id: 'kekeringan', label: 'Kekeringan', layanan: 'INDEKS_BAHAYA_KEKERINGAN' },
   ];
@@ -164,9 +166,15 @@
   /** Cuplikan versi awal hanya punya grid banjir (grid.kelas). Diubah ke bentuk baru grid.lapisan. */
   function normalisasi(d) {
     if (!d || !d.grid) return d || null;
-    if (d.grid.lapisan) return d;
-    const { kelas, ...g } = d.grid;
-    return { ...d, grid: { ...g, lapisan: typeof kelas === 'string' ? { banjir: kelas } : {} } };
+    if (!d.grid.lapisan) {
+      const { kelas, ...g } = d.grid;
+      d = { ...d, grid: { ...g, lapisan: typeof kelas === 'string' ? { banjir: kelas } : {} } };
+    }
+    // cuplikan lama bisa berisi jenis bahaya yang sudah tidak dipakai: buang
+    const pakai = new Set(BAHAYA.map((b) => b.id));
+    const lapisan = Object.fromEntries(Object.entries(d.grid.lapisan).filter(([k]) => pakai.has(k)));
+    const titik = Array.isArray(d.titik) ? d.titik.filter((t) => pakai.has(t.id)) : d.titik;
+    return { ...d, titik, grid: { ...d.grid, lapisan } };
   }
 
   return { BASE, PORTAL, BAHAYA, KELAS, kelasDari, buatGrid, getSamples, ambil, normalisasi };
