@@ -153,6 +153,46 @@
    * @param opts    { GeoTIFF, maxSize = 4096, jenis: 'ortho'|'dem'|undefined, onStatus(text) }
    * @returns { width, height, rgba (Uint8ClampedArray), bounds [[s,w],[n,e]], jenis, legenda, info }
    */
+  /**
+   * Ruang warna aliran JPEG di dalam TIFF, ditebak seperti libjpeg (yang dipakai GDAL dan QGIS):
+   * penanda Adobe (transform 0 = RGB, 1 = YCbCr), lalu penanda JFIF (YCbCr), lalu ID komponen
+   * 'R','G','B' (RGB), selain itu 3 komponen dianggap YCbCr. geotiff.js tidak mengubah warna sama
+   * sekali, sehingga aliran YCbCr harus diubah sendiri walaupun tag TIFF-nya menulis RGB.
+   */
+  function ruangWarnaJpeg(potongan) {
+    let adobe = null, jfif = false, ids = null;
+    for (const u of potongan) {
+      if (!u) continue;
+      let i = 0;
+      while (i + 4 <= u.length) {
+        if (u[i] !== 0xff) { i++; continue; }
+        const m = u[i + 1];
+        if (m === 0xd8 || m === 0xff || (m >= 0xd0 && m <= 0xd7) || m === 0x01) { i += m === 0xff ? 1 : 2; continue; }
+        if (m === 0xd9 || m === 0xda) break; // akhir gambar atau awal data scan
+        const len = (u[i + 2] << 8) | u[i + 3];
+        const d = i + 4;
+        if (m === 0xe0 && u[d] === 0x4a && u[d + 1] === 0x46 && u[d + 2] === 0x49 && u[d + 3] === 0x46) jfif = true;
+        if (m === 0xee && u[d] === 0x41 && u[d + 1] === 0x64 && u[d + 2] === 0x6f && u[d + 3] === 0x62 && u[d + 4] === 0x65) adobe = u[d + 11];
+        if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+          const nc = u[d + 5];
+          ids = Array.from({ length: nc }, (_, k) => u[d + 6 + k * 3]);
+        }
+        i += 2 + len;
+      }
+    }
+    if (!ids || ids.length !== 3) return null;
+    if (adobe != null) return adobe === 1 ? 'ycc' : 'rgb';
+    if (jfif) return 'ycc';
+    if (ids[0] === 82 && ids[1] === 71 && ids[2] === 66) return 'rgb';
+    return 'ycc';
+  }
+  async function bacaPotongan(source, off, len) {
+    const n = Math.min(len, 65536);
+    if (source instanceof ArrayBuffer) return new Uint8Array(source, off, Math.min(n, source.byteLength - off));
+    if (source && typeof source.slice === 'function') return new Uint8Array(await source.slice(off, off + n).arrayBuffer());
+    return null;
+  }
+
   async function read(source, opts = {}) {
     const GT = opts.GeoTIFF || (typeof window !== 'undefined' && window.GeoTIFF);
     if (!GT) throw new FotoUdaraError('Pustaka geotiff.js belum dimuat.');
@@ -202,7 +242,7 @@
 
     // ---------- warnai piksel sumber ----------
     const src = new Uint8ClampedArray(rw * rh * 4);
-    let legenda = null;
+    let legenda = null, warna = null;
     const isNo = (v) => (nodata != null && v === nodata) || Number.isNaN(v) || v <= -1e30 || v >= 1e30;
     if (jenis === 'dem') {
       const v = bands[0];
@@ -220,9 +260,19 @@
     } else {
       let [r, g, b] = spp >= 3 ? [bands[0], bands[1], bands[2]] : [bands[0], bands[0], bands[0]];
       const foto = fd.PhotometricInterpretation;
-      if (foto === 6 && spp >= 3 && bits === 8) {
-        // YCbCr: bawaan ekspor TIFF berkompresi JPEG (Metashape, GDAL). geotiff.js mengembalikan Y, Cb, Cr
-        // apa adanya, jadi harus diubah ke RGB (JFIF / ITU-R BT.601). Tanpa ini foto tampak hampir hitam putih.
+      let ycc = foto === 6;
+      if (fd.Compression === 7 && spp >= 3 && bits === 8) {
+        try {
+          const off = (fd.TileOffsets || fd.StripOffsets || [])[0], len = (fd.TileByteCounts || fd.StripByteCounts || [])[0];
+          const tabel = fd.JPEGTables ? Uint8Array.from(fd.JPEGTables) : null;
+          const jw = off != null && len ? ruangWarnaJpeg([tabel, await bacaPotongan(source, off, len)]) : null;
+          if (jw) ycc = jw === 'ycc';
+        } catch { /* biarkan tebakan dari tag TIFF */ }
+      }
+      if (ycc && spp >= 3 && bits === 8) {
+        // YCbCr: bawaan ekspor TIFF berkompresi JPEG (Metashape, GDAL), kadang dengan tag TIFF tetap RGB.
+        // geotiff.js mengembalikan Y, Cb, Cr apa adanya, jadi harus diubah ke RGB (JFIF / ITU-R BT.601).
+        // Tanpa ini foto tampak hampir hitam putih.
         const n = r.length, R = new Uint8ClampedArray(n), G = new Uint8ClampedArray(n), B = new Uint8ClampedArray(n);
         for (let i = 0; i < n; i++) {
           const y = r[i], cb = g[i] - 128, cr = b[i] - 128;
@@ -231,12 +281,14 @@
           B[i] = Math.round(y + 1.772 * cb);
         }
         [r, g, b] = [R, G, B];
+        warna = 'YCbCr diubah ke RGB';
       } else if (foto === 3 && spp === 1 && fd.ColorMap) {
         // gambar berpalet: indeks warna diterjemahkan lewat ColorMap (nilai 16 bit)
         const cm = fd.ColorMap, m = cm.length / 3, n = r.length;
         const R = new Uint8Array(n), G = new Uint8Array(n), B = new Uint8Array(n);
         for (let i = 0; i < n; i++) { const k = r[i]; R[i] = cm[k] >> 8; G[i] = cm[m + k] >> 8; B[i] = cm[2 * m + k] >> 8; }
         [r, g, b] = [R, G, B];
+        warna = 'palet warna';
       } else if (foto === 5) {
         throw new FotoUdaraError('Warna file ini memakai CMYK. Ekspor ulang ortomosaik dalam RGB.');
       }
@@ -313,7 +365,7 @@
       width: ow, height: oh, rgba: out,
       bounds: [[round(s, 7), round(w, 7)], [round(n, 7), round(e, 7)]],
       jenis, legenda,
-      info: { crs: crs.nama, epsg: crs.epsg, asli: [W, H], dibaca: [rw, rh], resolusi_m: resM, band: spp, bit: bits, overview: nImages - 1 },
+      info: { crs: crs.nama, epsg: crs.epsg, asli: [W, H], dibaca: [rw, rh], resolusi_m: resM, band: spp, bit: bits, overview: nImages - 1, warna: warna || (jenis === 'dem' ? null : spp >= 3 ? 'RGB' : 'abu-abu (1 band)'), kompresi: fd.Compression },
     };
   }
 
