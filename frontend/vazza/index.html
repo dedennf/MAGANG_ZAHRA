@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Vazza Living at Graha Raya · Peta Fasilitas (Prototipe)</title>
+  <meta name="description" content="Prototipe WebGIS pemasaran Vazza Living at Graha Raya: analisis radius ke fasilitas publik, lingkungan, dan rumah contoh 3D." />
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230f766e'/%3E%3Cpath fill='%23fff' d='M12 4 4 10.5V20h5.5v-5h5v5H20v-9.5L12 4Z'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,600;6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../vendor/leaflet/leaflet.css" />
+  <link rel="stylesheet" href="vazza.css" />
+</head>
+<body>
+  <a class="skip" href="#panel">Lewati ke panel informasi</a>
+
+  <!-- ================= BAR ATAS ================= -->
+  <header class="top">
+    <a class="brand" href="./" aria-label="Vazza Living at Graha Raya">
+      <img class="brand__logo" src="assets/logo-jrp.png" alt="Jaya Real Property" onerror="this.remove()" />
+      <span class="brand__mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 3 10v11h6.5v-6h5v6H21V10l-9-7Z"/></svg></span>
+      <span class="brand__text"><strong>Vazza Living</strong><span>at Graha Raya · dikelola PT Jaya Real Property</span></span>
+    </a>
+
+    <label class="search" for="q">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 0 1 5.9 12.1l4.8 4.8-1.4 1.4-4.8-4.8A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/></svg>
+      <input id="q" type="search" placeholder="Cari sekolah, RS, stasiun…" autocomplete="off" />
+      <ul class="search__list" id="q-list" role="listbox" hidden></ul>
+    </label>
+
+    <span class="proto-pill" title="Semua angka, nama fasilitas, dan posisi di prototipe ini adalah data contoh">Prototipe · data contoh</span>
+    <a class="btn btn--primary top__cta" href="#kontak" data-open-contact>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.8-1.1-4.6-4-4.8-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.3.5-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 .9c.3.1.5.2.5.3.1.2.1.7-.1 1.3Z"/></svg>
+      Hubungi sales
+    </a>
+  </header>
+
+  <main class="app">
+    <!-- ================= PETA ================= -->
+    <section class="mapwrap" aria-label="Peta fasilitas publik di sekitar Vazza Living">
+      <div id="map" role="application" aria-label="Peta interaktif"></div>
+
+      <!-- filter kategori -->
+      <div class="chips" id="chips" role="group" aria-label="Saring kategori fasilitas"></div>
+
+      <!-- kontrol bawah: cincin radius -->
+      <div class="mapbar">
+        <div class="seg" role="radiogroup" aria-label="Radius analisis" id="rings"></div>
+        <div class="mapbar__btns">
+          <button class="iconbtn" type="button" id="btn-recenter" aria-label="Kembali ke Vazza Living" title="Kembali ke Vazza Living">
+            <svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm-1-7h2v3.1A8 8 0 0 1 19.9 11H23v2h-3.1A8 8 0 0 1 13 19.9V23h-2v-3.1A8 8 0 0 1 4.1 13H1v-2h3.1A8 8 0 0 1 11 4.1V1Zm1 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z"/></svg>
+          </button>
+          <button class="iconbtn" type="button" id="btn-layers" aria-label="Lapisan peta" aria-expanded="false" aria-controls="layers" title="Lapisan peta">
+            <svg viewBox="0 0 24 24"><path d="m12 2 10 5.5-10 5.5L2 7.5 12 2Zm-7.7 9.6L12 15.8l7.7-4.2 2.3 1.3-10 5.5-10-5.5 2.3-1.3Zm0 4.5L12 20.3l7.7-4.2 2.3 1.3L12 23 2 17.4l2.3-1.3Z"/></svg>
+          </button>
+          <button class="iconbtn" type="button" id="btn-present" aria-label="Mode presentasi" aria-pressed="false" title="Mode presentasi (layar penuh)">
+            <svg viewBox="0 0 24 24"><path d="M3 3h7v2H5v5H3V3Zm11 0h7v7h-2V5h-5V3ZM3 14h2v5h5v2H3v-7Zm16 0h2v7h-7v-2h5v-5Z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- panel lapisan -->
+      <div class="layers card" id="layers" hidden>
+        <h3>Lapisan peta</h3>
+        <label class="switch"><input type="checkbox" data-layer="fasilitas" checked /><span>Fasilitas publik</span></label>
+        <label class="switch"><input type="checkbox" data-layer="cincin" checked /><span>Cincin radius</span></label>
+        <label class="switch"><input type="checkbox" data-layer="banjir" /><span>Bahaya banjir <em>(inaRISK, contoh)</em></span></label>
+        <label class="switch"><input type="checkbox" data-layer="znt" /><span>Zona nilai tanah <em>(contoh)</em></span></label>
+        <label class="switch is-off" title="Menunggu hasil pemotretan drone"><input type="checkbox" disabled /><span>Foto udara drone <em>(menyusul)</em></span></label>
+        <h3>Peta dasar</h3>
+        <div class="seg seg--sm" role="radiogroup" aria-label="Peta dasar" id="basemaps"></div>
+      </div>
+
+      <!-- legenda -->
+      <div class="legend card" id="legend" hidden></div>
+    </section>
+
+    <!-- ================= PANEL ================= -->
+    <aside class="panel" id="panel" aria-label="Informasi lokasi">
+      <button class="sheet-handle" type="button" id="sheet-handle" aria-label="Perbesar atau perkecil panel"><span></span></button>
+
+      <div class="tabs" role="tablist" aria-label="Isi panel">
+        <button role="tab" id="tab-fasilitas" aria-controls="p-fasilitas" aria-selected="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7Zm0 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/></svg>Fasilitas
+        </button>
+        <button role="tab" id="tab-lingkungan" aria-controls="p-lingkungan" aria-selected="false" tabindex="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 8C8 10 5.9 16.2 3.8 21.3l1.9.7.9-2.3c.5.2 1 .3 1.4.3C19 20 22 3 22 3c-1 2-8 2.3-13 3.3S2 11.5 2 13.5 3.8 17.3 3.8 17.3C7 8 17 8 17 8Z"/></svg>Lingkungan
+        </button>
+        <button role="tab" id="tab-proyek" aria-controls="p-proyek" aria-selected="false" tabindex="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 10v11h6.5v-6h5v6H21V10l-9-7Z"/></svg>Proyek
+        </button>
+      </div>
+
+      <div class="panel__body">
+        <!-- ---------- TAB FASILITAS ---------- -->
+        <section role="tabpanel" id="p-fasilitas" aria-labelledby="tab-fasilitas">
+          <div class="summary card card--accent">
+            <span class="eyebrow">Ringkasan radius <b id="sum-r">2 km</b></span>
+            <p id="sum-text"></p>
+            <button class="link" type="button" id="btn-copy">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h11a2 2 0 0 1 2 2v11h-2V5H8V3ZM4 7h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm0 2v11h11V9H4Z"/></svg>
+              Salin kalimat untuk sales
+            </button>
+          </div>
+
+          <div class="card">
+            <div class="card__head">
+              <h2>Terdekat per kategori</h2>
+              <span class="hint">klik untuk lihat jaraknya di peta</span>
+            </div>
+            <ul class="nearest" id="nearest"></ul>
+            <p class="note">Jarak jalan dan waktu tempuh adalah perkiraan tanpa memperhitungkan kemacetan.</p>
+          </div>
+
+          <div class="card">
+            <div class="card__head">
+              <h2>Jumlah dalam radius <span id="bars-r">2 km</span></h2>
+            </div>
+            <ul class="bars" id="bars"></ul>
+          </div>
+
+          <div class="card">
+            <div class="card__head">
+              <h2>Semua fasilitas <span class="count" id="all-count"></span></h2>
+              <select id="all-sort" aria-label="Urutkan daftar">
+                <option value="dist">Terdekat dulu</option>
+                <option value="name">Nama A–Z</option>
+              </select>
+            </div>
+            <ul class="alllist" id="all-list"></ul>
+            <button class="btn btn--ghost btn--block" type="button" id="btn-more">Tampilkan lebih banyak</button>
+          </div>
+
+          <p class="source">Sumber rencana: OpenStreetMap (© OpenStreetMap contributors) dan survei lapangan. Data di prototipe ini contoh.</p>
+        </section>
+
+        <!-- ---------- TAB LINGKUNGAN ---------- -->
+        <section role="tabpanel" id="p-lingkungan" aria-labelledby="tab-lingkungan" hidden>
+          <div class="card">
+            <div class="card__head"><h2><span class="dot dot--teal"></span>Demografi</h2><span class="tag">contoh</span></div>
+            <dl class="kv">
+              <div><dt>Kecamatan</dt><dd>Serpong Utara</dd></div>
+              <div><dt>Kelurahan</dt><dd>Pakujaya</dd></div>
+              <div><dt>Jumlah penduduk kelurahan</dt><dd>±48.000 jiwa</dd></div>
+              <div><dt>Kepadatan</dt><dd>±9.600 jiwa/km²</dd></div>
+              <div><dt>Usia produktif (15–64)</dt><dd>±71%</dd></div>
+            </dl>
+            <p class="note">Rencana sumber: BPS Kota Tangerang Selatan, Kecamatan Serpong Utara Dalam Angka.</p>
+          </div>
+
+          <div class="card">
+            <div class="card__head"><h2><span class="dot dot--amber"></span>Nilai tanah</h2><span class="tag">contoh</span></div>
+            <div class="bigstat">
+              <span class="bigstat__label">Kisaran Zona Nilai Tanah</span>
+              <strong>Rp7,5 – 12 jt<small>/m²</small></strong>
+            </div>
+            <div class="bigstat">
+              <span class="bigstat__label">Median harga listing rumah sekitar (2 km)</span>
+              <strong>Rp21,4 jt<small>/m² bangunan+tanah</small></strong>
+            </div>
+            <button class="btn btn--ghost btn--sm" type="button" data-toggle-layer="znt">Tampilkan zona di peta</button>
+            <p class="note">ZNT hanya menilai tanah kosong. Rencana sumber: Bhumi ATR/BPN dan data listing hasil magang.</p>
+          </div>
+
+          <div class="card">
+            <div class="card__head"><h2><span class="dot dot--red"></span>Kerawanan bencana</h2><span class="tag">contoh</span></div>
+            <ul class="risk">
+              <li><span>Bahaya banjir di titik Vazza</span><b class="lvl lvl--2">Rendah</b></li>
+              <li><span>Banjir dalam radius 2 km</span><b>3 area sedang–tinggi</b></li>
+              <li><span>Bahaya longsor</span><b class="lvl lvl--1">Tidak ada</b></li>
+            </ul>
+            <div class="scale" aria-label="Legenda kelas bahaya">
+              <span style="--c:#1a7f37">Sangat rendah</span><span style="--c:#5fb34a">Rendah</span><span style="--c:#f2b632">Sedang</span><span style="--c:#ea6a47">Tinggi</span><span style="--c:#b42318">Sangat tinggi</span>
+            </div>
+            <button class="btn btn--ghost btn--sm" type="button" data-toggle-layer="banjir">Tampilkan bahaya banjir di peta</button>
+            <p class="note">Rencana sumber: inaRISK BNPB.</p>
+          </div>
+
+          <div class="card card--muted">
+            <div class="card__head"><h2><span class="dot dot--slate"></span>Foto udara drone</h2><span class="tag tag--soon">menyusul</span></div>
+            <p>Ortomosaik dan model elevasi (DEM) kawasan Vazza Living dari pemotretan drone, diolah dengan Agisoft Metashape.</p>
+          </div>
+        </section>
+
+        <!-- ---------- TAB PROYEK ---------- -->
+        <section role="tabpanel" id="p-proyek" aria-labelledby="tab-proyek" hidden>
+          <div class="hero card">
+            <div class="hero__img" role="img" aria-label="Ilustrasi fasad rumah (pengganti foto resmi)">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <rect width="320" height="150" fill="url(#sky)"/>
+                <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5f5ef"/><stop offset="1" stop-color="#f6f9f9"/></linearGradient></defs>
+                <rect x="0" y="128" width="320" height="22" fill="#cfe3dc"/>
+                <g transform="translate(70 30)"><path d="M0 50 60 8l60 42v48H0Z" fill="#fff" stroke="#0f766e" stroke-width="2"/><path d="M-8 54 60 4l68 50" fill="none" stroke="#0f1f2a" stroke-width="5" stroke-linejoin="round"/><rect x="16" y="62" width="26" height="36" fill="#0f766e"/><rect x="58" y="60" width="44" height="20" fill="#a7e9de"/><rect x="58" y="60" width="44" height="20" fill="none" stroke="#0f766e" stroke-width="2"/></g>
+                <g transform="translate(190 48)"><path d="M0 34 36 8l36 26v46H0Z" fill="#fff" stroke="#0f766e" stroke-width="2"/><rect x="12" y="46" width="18" height="34" fill="#0f766e" opacity=".85"/><rect x="38" y="44" width="22" height="16" fill="#a7e9de"/></g>
+                <circle cx="40" cy="112" r="16" fill="#5fb34a" opacity=".6"/><circle cx="290" cy="110" r="18" fill="#5fb34a" opacity=".6"/>
+              </svg>
+              <img class="hero__photo" src="assets/pearl-fasad.webp" alt="Fasad rumah tipe Pearl" onerror="this.remove()" />
+              <span class="hero__badge">Foto resmi menyusul</span>
+            </div>
+            <div class="hero__body">
+              <h2 class="serif">Vazza Living at Graha Raya</h2>
+              <p class="muted">Cluster di kawasan Graha Raya, Serpong Utara, Tangerang Selatan. Dikelola PT Jaya Real Property.</p>
+              <div class="hero__cta">
+                <a class="btn btn--primary" href="#kontak" data-open-contact>Jadwalkan kunjungan</a>
+                <button class="btn btn--ghost" type="button" data-goto-tab="fasilitas">Lihat fasilitas sekitar</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card__head"><h2>Tipe unit</h2><span class="tag">perlu verifikasi JRP</span></div>
+            <div class="units" id="units"></div>
+            <p class="note">Data tipe diambil dari listing pemasaran publik. Harga dan ketersediaan: hubungi sales.</p>
+          </div>
+                  <div class="card">
+            <div class="card__head"><h2>Rumah contoh 3D</h2><span class="tag">model sementara</span></div>
+            <div class="mv">
+              <model-viewer id="mv" src="../models/rumah-contoh.glb" alt="Model 3D rumah contoh" camera-controls auto-rotate auto-rotate-delay="1500" rotation-per-second="18deg" shadow-intensity="1" exposure="1" environment-image="neutral" ar ar-modes="webxr scene-viewer quick-look" camera-orbit="35deg 72deg auto" interaction-prompt="auto" touch-action="pan-y">
+                <button slot="ar-button" class="btn btn--primary btn--sm mv__ar">Lihat di ruanganmu (AR)</button>
+              </model-viewer>
+              <div class="mv__tools">
+                <button class="chip chip--sm" type="button" id="mv-labels" aria-pressed="true">Label</button>
+                <button class="chip chip--sm" type="button" id="mv-rotate" aria-pressed="true">Putar otomatis</button>
+                <button class="chip chip--sm" type="button" id="mv-full">Layar penuh</button>
+              </div>
+            </div>
+            <p class="note">Nanti diganti model hasil fotogrametri drone dari Agisoft Metashape.</p>
+          </div>
+
+</section>
+      </div>
+    </aside>
+  </main>
+
+  <!-- tombol kontak tetap di HP -->
+  <div class="mobile-cta">
+    <a class="btn btn--primary btn--block" href="#kontak" data-open-contact>Hubungi sales Vazza Living</a>
+  </div>
+
+  <!-- dialog kontak (prototipe) -->
+  <dialog class="dlg" id="dlg-contact" aria-labelledby="dlg-title">
+    <form method="dialog">
+      <h2 id="dlg-title">Hubungi sales</h2>
+      <p class="muted">Di versi akhir tombol ini membuka WhatsApp sales resmi Vazza Living. Nomornya menunggu dari JRP.</p>
+      <ul class="dlg__list">
+        <li><b>Lokasi</b><span>Graha Raya, Serpong Utara, Tangerang Selatan</span></li>
+        <li><b>Jam kunjungan</b><span>menunggu konfirmasi JRP</span></li>
+      </ul>
+      <button class="btn btn--primary btn--block" value="ok">Mengerti</button>
+    </form>
+  </dialog>
+
+  <!-- dialog detail tipe unit -->
+  <dialog class="dlg dlg--wide" id="dlg-unit" aria-labelledby="unit-title">
+    <form method="dialog">
+      <div class="dlg__head"><h2 id="unit-title"></h2><button class="iconbtn" value="close" aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4 6.4 5Z"/></svg></button></div>
+      <div id="unit-body"></div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="../vendor/leaflet/leaflet.js"></script>
+  <script src="../vendor/model-viewer/model-viewer-umd.min.js"></script>
+  <script src="vazza-data.js"></script>
+  <script src="vazza.js"></script>
+</body>
+</html>
