@@ -178,7 +178,7 @@
             <button class="link" type="button" data-open-about>Selengkapnya tentang metode dan sumber data</button>
           </div>
           <p class="source credit" id="credit-line"></p>
-          <p class="source">Rencana sumber: OpenStreetMap (© OpenStreetMap contributors) dan survei lapangan. Data di versi ini masih contoh.</p>
+          <p class="source" id="src-fasilitas">Rencana sumber: OpenStreetMap (© OpenStreetMap contributors) dan survei lapangan. Data di versi ini masih contoh.</p>
         </section>
 
         <!-- ---------- TAB LINGKUNGAN ---------- -->
@@ -278,7 +278,7 @@
         <section>
           <h3>Sumber data</h3>
           <dl class="kv">
-            <div><dt>Fasilitas publik</dt><dd>OpenStreetMap dan survei lapangan (rencana)</dd></div>
+            <div><dt>Fasilitas publik</dt><dd id="about-src-fasilitas">OpenStreetMap dan survei lapangan (rencana)</dd></div>
             <div><dt>Demografi</dt><dd>BPS Kota Tangerang Selatan</dd></div>
             <div><dt>Bahaya banjir</dt><dd>inaRISK BNPB</dd></div>
             <div><dt>Foto, denah, brosur</dt><dd>PT Jaya Real Property</dd></div>
@@ -287,7 +287,7 @@
         </section>
         <section>
           <h3>Batasan</h3>
-          <p>Jarak garis lurus selalu lebih pendek dari jarak tempuh di jalan. Pada versi ini titik pusat, nama, dan posisi fasilitas masih data contoh.</p>
+          <p>Jarak garis lurus selalu lebih pendek dari jarak tempuh di jalan. <span id="about-batas-data">Pada versi ini titik pusat, nama, dan posisi fasilitas masih data contoh.</span></p>
         </section>
         <section>
           <h3>Pembuat</h3>
@@ -319,6 +319,7 @@
   <script src="../vendor/leaflet/leaflet.js"></script>
   <script src="../vendor/geotiff/geotiff.min.js"></script>
   <script src="../js/foto-udara.js"></script>
+  <script src="fasilitas-osm.js"></script>
   <script src="vazza-data.js"></script>
   <script src="vazza.js"></script>
 </body>

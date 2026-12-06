@@ -130,5 +130,9 @@
     { posisi: '-1m 0.1m 7m', normal: '0m 1m 0m', label: 'Carport' },
   ];
 
-  window.VAZZA = { CENTER, CATEGORIES, RINGS, RING_LIMIT, FACILITIES, FLOOD, UNITS, BROSUR, PEMBUAT, HOTSPOTS, DEFAULT_RING: 2000 };
+  // Bila fasilitas-osm.js sudah berisi hasil scripts/ambil-osm.js, pakai data OSM itu.
+  const OSM = window.VAZZA_OSM && Array.isArray(window.VAZZA_OSM.fasilitas) && window.VAZZA_OSM.fasilitas.length ? window.VAZZA_OSM : null;
+  if (OSM) RING_LIMIT.max = Math.min(RING_LIMIT.max, OSM.meta.radius_m || RING_LIMIT.max);
+
+  window.VAZZA = { CENTER, CATEGORIES, RINGS, RING_LIMIT, FACILITIES: OSM ? OSM.fasilitas : FACILITIES, SUMBER_FASILITAS: OSM ? OSM.meta : null, FLOOD, UNITS, BROSUR, PEMBUAT, HOTSPOTS, DEFAULT_RING: 2000 };
 })();

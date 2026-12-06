@@ -22,6 +22,18 @@
 
   // ---------- cincin radius (bisa diatur, disimpan di peramban) ----------
   const LIM = D.RING_LIMIT;
+
+  // teks sumber mengikuti data yang sedang dipakai (OSM asli atau contoh)
+  const SRC = D.SUMBER_FASILITAS;
+  if (SRC) {
+    const tgl = new Date(`${SRC.diambil}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    document.getElementById('src-fasilitas').textContent = `Sumber fasilitas: OpenStreetMap (© OpenStreetMap contributors, ODbL), diambil ${tgl}, ${SRC.jumlah.toLocaleString('id-ID')} titik dalam radius ${SRC.radius_m / 1000} km. Kelengkapan data OSM perlu dicek di lapangan.`;
+    document.getElementById('about-src-fasilitas').textContent = `OpenStreetMap via Overpass API, diambil ${tgl} (lisensi ODbL)`;
+    document.getElementById('about-batas-data').textContent = 'Fasilitas berasal dari OpenStreetMap, sehingga tempat yang belum dipetakan relawan OSM tidak muncul. Titik pusat Vazza Living masih perkiraan.';
+    const pill = document.querySelector('.proto-pill');
+    pill.textContent = 'Data OSM';
+    pill.title = `Fasilitas dari OpenStreetMap (${tgl}). Titik pusat dan data lingkungan masih contoh.`;
+  }
   const RING_KEY = 'vazza.rings';
   const cleanRings = (arr) => [...new Set(arr.map(Number).filter((m) => Number.isFinite(m) && m >= LIM.min && m <= LIM.max).map(Math.round))].sort((a, b) => a - b).slice(0, LIM.count);
   function loadRings() {
