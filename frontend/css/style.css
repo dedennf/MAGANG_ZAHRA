@@ -541,3 +541,9 @@ input[type="range"] { accent-color: var(--primary); width: 100%; height: 28px; m
   .nav, .panel, .m3d__toolbar, .toolbar, .pager, .footer__nav { display: none !important; }
   .js .reveal { opacity: 1; transform: none; }
 }
+
+/* tautan ke WebGIS Vazza di menu atas */
+.nav__menu a.nav__cta { margin-left: .35rem; background: var(--primary); color: #fff; border-radius: 999px; padding: 0 1rem; font-weight: 700; }
+.nav__menu a.nav__cta:hover { background: var(--primary-ink, var(--primary)); color: #fff; filter: brightness(1.08); }
+.nav__menu a.nav__cta::after { display: none; }
+@media (max-width: 760px) { .nav__menu a.nav__cta { margin: .4rem 0 0; justify-content: center; } }
