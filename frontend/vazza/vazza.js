@@ -318,6 +318,17 @@
   $$('[data-goto-tab]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.gotoTab)));
 
   // ======================================================
+  // FASILITAS: akses unggulan dari brosur
+  // ======================================================
+  const catOf = (id) => D.CATEGORIES.find((c) => c.id === id);
+  $('#spots').innerHTML = D.BROSUR.foto.map((b) => { const c = catOf(b.kategori); return `<figure class="spot">
+    <img src="${b.foto}" alt="${esc(b.nama)}" loading="lazy" />
+    <figcaption><span class="spot__cat" style="--c:${c.color}">${esc(c.label)}</span>${esc(b.nama)}</figcaption>
+  </figure>`; }).join('');
+  $('#spots-more').innerHTML = D.BROSUR.lainnya.map((b) => { const c = catOf(b.kategori); return `<li><span class="dot" style="background:${c.color}"></span>${esc(b.nama)}</li>`; }).join('');
+  $('#btn-brosur').addEventListener('click', () => $('#dlg-brosur').showModal());
+
+  // ======================================================
   // PROYEK: tipe unit + 3D
   // ======================================================
   const I_BED = 'M3 12V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a2 2 0 0 1 1 1.7V20h-2v-2H4v2H2v-6.3A2 2 0 0 1 3 12Zm2 0h6V9H5v3Zm8 0h6V9h-6v3Z';

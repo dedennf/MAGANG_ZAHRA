@@ -98,6 +98,28 @@
     { nama: 'Sapphire', lt: 90, lb: 112, kt: 3, km: 3 },
   ];
 
+  // Akses unggulan menurut brosur lokasi resmi Vazza. Koordinat sengaja belum diisi:
+  // titik di peta dipasang setelah posisinya dicek di lapangan atau dari data OSM.
+  const BROSUR = {
+    gambar: 'assets/brosur-lokasi.webp',
+    foto: [
+      { nama: 'Shuttle Bus Graha Raya', kategori: 'transportasi', foto: 'assets/fasilitas/shuttle-graha-raya.webp' },
+      { nama: 'Tol Simpang Susun Parigi', kategori: 'transportasi', foto: 'assets/fasilitas/tol-simpang-susun-parigi.webp' },
+      { nama: 'RS Pondok Indah Bintaro', kategori: 'kesehatan', foto: 'assets/fasilitas/rs-pondok-indah-bintaro.webp' },
+      { nama: 'Universitas Pembangunan Jaya', kategori: 'pendidikan', foto: 'assets/fasilitas/univ-pembangunan-jaya.webp' },
+      { nama: 'Bintaro Jaya Xchange Mall', kategori: 'belanja', foto: 'assets/fasilitas/bintaro-xchange.webp' },
+      { nama: 'Driving Range Bintaro', kategori: 'ruang', foto: 'assets/fasilitas/driving-range-bintaro.webp' },
+    ],
+    lainnya: [
+      { nama: 'Pintu Exit Tol Parigi Bintaro', kategori: 'transportasi' },
+      { nama: 'Tol Serpong–Kunciran', kategori: 'transportasi' },
+      { nama: 'RS Insan Permata', kategori: 'kesehatan' },
+      { nama: 'Transmart Graha Raya', kategori: 'belanja' },
+      { nama: 'Masjid Bani Umar', kategori: 'ibadah' },
+      { nama: 'Burger King, McDonald\'s, Starbucks', kategori: 'belanja' },
+    ],
+  };
+
   const HOTSPOTS = [
     { posisi: '0m 7.2m -1.5m', normal: '0m 1m 0m', label: 'Atap pelana' },
     { posisi: '1.6m 1.4m 5.1m', normal: '0m 0m 1m', label: 'Pintu utama' },
@@ -105,5 +127,5 @@
     { posisi: '-1m 0.1m 7m', normal: '0m 1m 0m', label: 'Carport' },
   ];
 
-  window.VAZZA = { CENTER, CATEGORIES, RINGS, FACILITIES, FLOOD, ZNT, UNITS, HOTSPOTS, DEFAULT_RING: 2000 };
+  window.VAZZA = { CENTER, CATEGORIES, RINGS, FACILITIES, FLOOD, ZNT, UNITS, BROSUR, HOTSPOTS, DEFAULT_RING: 2000 };
 })();

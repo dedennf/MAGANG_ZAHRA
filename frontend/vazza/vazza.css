@@ -301,7 +301,7 @@ svg { fill: currentColor; flex: none; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* ---------- logo & tipe unggulan ---------- */
-.brand__logo { height: 38px; width: auto; max-width: 120px; object-fit: contain; }
+.brand__logo { height: 30px; width: auto; max-width: 132px; object-fit: contain; padding-right: .7rem; border-right: 1px solid var(--line, #e2e8f0); }
 .brand__logo + .brand__mark { display: none; }
 .unit--feat { grid-column: 1 / -1; border-color: var(--primary); background: var(--primary-50); position: relative; }
 .unit__badge { position: absolute; top: .7rem; right: .7rem; font-size: .68rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; background: var(--primary); color: #fff; padding: .18rem .55rem; border-radius: 999px; z-index: 1; }
@@ -328,3 +328,20 @@ svg { fill: currentColor; flex: none; }
 .hero__photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .hero__photo ~ .hero__badge { display: none; }
 @media (max-width: 420px) { .brand__text { display: none; } }
+
+/* akses unggulan dari brosur */
+.spots { display: grid; grid-auto-flow: column; grid-auto-columns: 46%; gap: .6rem; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: .4rem; margin: 0 -.1rem; }
+.spot { margin: 0; scroll-snap-align: start; border-radius: 12px; overflow: hidden; background: var(--primary-50); }
+.spot img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+.spot figcaption { padding: .45rem .55rem .55rem; font-size: .8rem; font-weight: 600; line-height: 1.25; }
+.spot__cat { display: block; font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--c); margin-bottom: .1rem; }
+.spots__more { list-style: none; margin: .6rem 0 .8rem; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: .3rem .8rem; font-size: .8rem; }
+.spots__more li { display: flex; align-items: center; gap: .4rem; }
+.spots__more .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.brosur-img { display: block; width: 100%; max-height: 70vh; object-fit: contain; border-radius: 10px; background: #8a9299; }
+.hero__img { aspect-ratio: 16 / 9; overflow: hidden; }
+.hero__img svg { height: 100%; object-fit: cover; }
+.hero__caption { position: absolute; left: .7rem; bottom: .7rem; font-size: .72rem; font-weight: 700; color: #fff; background: rgba(11, 29, 36, .62); padding: .25rem .6rem; border-radius: 999px; }
+.hero__img:not(:has(.hero__photo)) .hero__caption { display: none; }
+@media (max-width: 380px) { .spots__more { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .brand__logo { height: 24px; max-width: 96px; padding-right: 0; border-right: 0; } }
