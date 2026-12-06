@@ -206,14 +206,21 @@ Prinsip: setiap kartu menampilkan **sumber dan tahun data** di bagian bawahnya. 
 
 ## 12. Keputusan
 
+> Keputusan di bagian ini menggantikan usulan di bagian sebelumnya kalau ada yang bertentangan
+> (misalnya jarak tempuh lewat jalan, lapisan nilai tanah, dan tombol sales).
+
 Sudah diputuskan:
 - Siteplan dan simulasi KPR **tidak** dibuat.
 - Analisis utama adalah **radius ke fasilitas publik**, berpusat di Vazza Living.
 - Vazza Living dikelola PT Jaya Real Property.
+- Foto, denah, logo, dan brosur JRP **boleh dipakai** karena web ini output magang di JRP.
+- **Cincin radius bisa diatur pengguna** (bawaan 500 m, 1 km, 2 km, 5 km, aktif 2 km, maksimal 5 cincin, 100 m sampai 5 km). Pengaturan disimpan di peramban.
+- Jarak yang dipakai **garis lurus saja** (haversine). Jarak tempuh lewat jalan dan waktu tempuh tidak ditampilkan.
+- Lapisan dan kartu **nilai tanah (ZNT) tidak dipakai**. Grid harga Bintaro juga tidak dibawa ke web ini.
+- Kategori fasilitas publik ditambah **Bank & ATM** dan **SPBU**, jadi 9 kategori.
+- Nada web adalah **alat analisis, bukan iklan**: tidak ada tombol sales, jadwal kunjungan, atau harga. Gantinya dialog "Tentang & metode" berisi tujuan, metode, sumber data, batasan, dan keterangan output magang.
 
-Masih perlu diputuskan:
-1. Penulisan resmi nama cluster dan izin memakai logo, foto, dan harga dari JRP.
-2. Cincin radius yang dipakai (usulan: 500 m, 1 km, 2 km, 5 km) dan cincin aktif saat web dibuka.
-3. Kategori fasilitas publik final (usulan di bagian 6).
-4. Jarak yang ditonjolkan: garis lurus saja, atau garis lurus + jarak tempuh lewat jalan.
-5. Apakah grid harga Bintaro versi sekarang tetap ditampilkan sebagai lapisan nilai tanah.
+Masih perlu:
+1. Pin koordinat resmi Vazza Living (titik pusat di prototipe masih perkiraan).
+2. Koordinat fasilitas dari brosur, supaya bisa dijadikan titik di peta.
+3. Data fasilitas asli dari OpenStreetMap dan survei lapangan menggantikan data contoh.

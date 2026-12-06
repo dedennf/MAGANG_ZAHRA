@@ -2,7 +2,8 @@
  * DATA CONTOH untuk prototipe UI. Bukan data resmi.
  * - Titik pusat Vazza Living adalah perkiraan di kawasan Graha Raya, akan diganti koordinat resmi.
  * - Nama dan posisi fasilitas dibuat acak (generator berbenih, hasil selalu sama).
- * - Tipe unit diambil dari listing pemasaran publik, perlu verifikasi PT Jaya Real Property.
+ * - Tipe Pearl dari brosur resmi. Tipe lain dari listing publik, perlu verifikasi PT Jaya Real Property.
+ * - Semua jarak dihitung garis lurus (haversine) dari CENTER.
  */
 (function () {
   'use strict';
@@ -23,14 +24,15 @@
       types: ['Kantor kelurahan', 'Kantor kecamatan', 'Polsek', 'Pemadam kebakaran', 'Kantor pos'], weights: [4, 1, 2, 1, 1] },
     { id: 'ruang', label: 'Ruang terbuka', color: '#16a34a', icon: 'M12 2a6 6 0 0 1 6 6 6 6 0 0 1-2 4.5V13a4 4 0 0 1-3 3.9V22h-2v-5.1A4 4 0 0 1 8 13v-.5A6 6 0 0 1 12 2Z',
       types: ['Taman', 'Lapangan olahraga', 'Jogging track'], weights: [5, 5, 2] },
+    { id: 'keuangan', label: 'Bank & ATM', color: '#0891b2', icon: 'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Zm2 2v2h14V8H5Zm0 5v5h14v-5H5Zm2 2h4v2H7v-2Z',
+      types: ['Kantor bank', 'ATM'], weights: [2, 5] },
+    { id: 'spbu', label: 'SPBU', color: '#a16207', icon: 'M4 3h9a1 1 0 0 1 1 1v8h1a2 2 0 0 1 2 2v3a1 1 0 0 0 2 0V9.4l-2.7-2.7 1.4-1.4L21 8.6V17a3 3 0 0 1-6 0v-3h-1v7H3V4a1 1 0 0 1 1-1Zm1 2v5h7V5H5Z',
+      types: ['SPBU', 'Pengisian kendaraan listrik'], weights: [4, 1] },
   ];
 
-  const RINGS = [
-    { m: 500, label: '500 m' },
-    { m: 1000, label: '1 km' },
-    { m: 2000, label: '2 km' },
-    { m: 5000, label: '5 km' },
-  ];
+  // Cincin bawaan (meter). Pengguna bisa mengubahnya lewat tombol "Atur cincin" di peta.
+  const RINGS = [500, 1000, 2000, 5000];
+  const RING_LIMIT = { min: 100, max: 5000, count: 5 }; // data contoh hanya mencakup 5 km
 
   // ---------- generator berbenih (mulberry32) ----------
   let seed = 20261206;
@@ -39,8 +41,8 @@
   const offset = ([lat, lng], dx, dy) => [lat + dy / 111320, lng + dx / (111320 * Math.cos(lat * Math.PI / 180))];
 
   /** Fasilitas besar lebih jarang dan cenderung lebih jauh. */
-  const FAR = { 'Gerbang tol': [1800, 4800], 'Stasiun KRL': [3200, 4900], 'Rumah sakit': [1500, 4800], 'Pusat belanja': [1200, 4800], 'Kampus': [2000, 4900], 'Kantor kecamatan': [1500, 3500], 'Pemadam kebakaran': [1500, 4500] };
-  const COUNTS = { transportasi: 10, pendidikan: 36, kesehatan: 18, ibadah: 30, belanja: 34, layanan: 9, ruang: 14 };
+  const FAR = { 'SPBU': [600, 4900], 'Gerbang tol': [1800, 4800], 'Stasiun KRL': [3200, 4900], 'Rumah sakit': [1500, 4800], 'Pusat belanja': [1200, 4800], 'Kampus': [2000, 4900], 'Kantor kecamatan': [1500, 3500], 'Pemadam kebakaran': [1500, 4500] };
+  const COUNTS = { transportasi: 10, pendidikan: 36, kesehatan: 18, ibadah: 30, belanja: 34, layanan: 9, ruang: 14, keuangan: 16, spbu: 7 };
 
   const FACILITIES = [];
   const seen = {};
@@ -56,7 +58,6 @@
         id: `${c.id}-${i}`, cat: c.id, type,
         nama: `${type} contoh ${seen[type]}`,
         lat: +pos[0].toFixed(6), lng: +pos[1].toFixed(6),
-        road_factor: 1.2 + rnd() * 0.45, // jarak jalan = garis lurus x faktor (contoh; versi akhir dari analisis jaringan jalan)
       });
     }
   });
@@ -78,15 +79,6 @@
     { kelas: 2, label: 'Rendah', poly: blob(offset(CENTER, -300, -1700), 900, 500) },
     { kelas: 5, label: 'Sangat tinggi', poly: blob(offset(CENTER, -1700, 1150), 200, 160) },
   ];
-  const ZNT = [];
-  const zoneVals = [7.5, 8.2, 9.1, 10.4, 12.0, 11.2, 8.8, 9.6, 10.9];
-  let zi = 0;
-  for (let gx = -1; gx <= 1; gx++) {
-    for (let gy = -1; gy <= 1; gy++) {
-      const c = offset(CENTER, gx * 1500, gy * 1500);
-      ZNT.push({ nilai: zoneVals[zi++], poly: [offset(c, -750, -750), offset(c, 750, -750), offset(c, 750, 750), offset(c, -750, 750)] });
-    }
-  }
 
   // Pearl: dari brosur resmi (denah 5 x 12, LT 60, LB 69, carport 1, KM 2, KT 2). Tipe lain: listing publik, perlu verifikasi.
   const UNITS = [
@@ -127,5 +119,5 @@
     { posisi: '-1m 0.1m 7m', normal: '0m 1m 0m', label: 'Carport' },
   ];
 
-  window.VAZZA = { CENTER, CATEGORIES, RINGS, FACILITIES, FLOOD, ZNT, UNITS, BROSUR, HOTSPOTS, DEFAULT_RING: 2000 };
+  window.VAZZA = { CENTER, CATEGORIES, RINGS, RING_LIMIT, FACILITIES, FLOOD, UNITS, BROSUR, HOTSPOTS, DEFAULT_RING: 2000 };
 })();

@@ -18,14 +18,20 @@
     const a = Math.sin(rad(la2 - la1) / 2) ** 2 + Math.cos(rad(la1)) * Math.cos(rad(la2)) * Math.sin(rad(lo2 - lo1) / 2) ** 2;
     return 2 * R * Math.asin(Math.sqrt(a));
   }
-  const FAC = D.FACILITIES.map((f) => {
-    const garis = haversine(D.CENTER, [f.lat, f.lng]);
-    const jalan = garis * f.road_factor;
-    const menit = Math.max(1, Math.round((jalan / 1000 / 24) * 60 + 1)); // ±24 km/jam dalam kota
-    return { ...f, garis, jalan, menit };
-  }).sort((a, b) => a.garis - b.garis);
+  const FAC = D.FACILITIES.map((f) => ({ ...f, garis: haversine(D.CENTER, [f.lat, f.lng]) })).sort((a, b) => a.garis - b.garis);
 
-  const state = { ring: D.DEFAULT_RING, cats: new Set(D.CATEGORIES.map((c) => c.id)), selected: null, sort: 'dist', shown: 12 };
+  // ---------- cincin radius (bisa diatur, disimpan di peramban) ----------
+  const LIM = D.RING_LIMIT;
+  const RING_KEY = 'vazza.rings';
+  const cleanRings = (arr) => [...new Set(arr.map(Number).filter((m) => Number.isFinite(m) && m >= LIM.min && m <= LIM.max).map(Math.round))].sort((a, b) => a - b).slice(0, LIM.count);
+  function loadRings() {
+    try { const r = cleanRings(JSON.parse(localStorage.getItem(RING_KEY)) || []); if (r.length) return r; } catch { /* abaikan */ }
+    return [...D.RINGS];
+  }
+  const closest = (arr, m) => arr.reduce((a, b) => (Math.abs(b - m) < Math.abs(a - m) ? b : a));
+  const startRings = loadRings();
+
+  const state = { rings: startRings, ring: closest(startRings, D.DEFAULT_RING), cats: new Set(D.CATEGORIES.map((c) => c.id)), selected: null, sort: 'dist', shown: 12 };
 
   // ======================================================
   // PETA
@@ -62,18 +68,18 @@
   const ringLayer = L.layerGroup().addTo(map);
   function drawRings() {
     ringLayer.clearLayers();
-    D.RINGS.forEach((r) => {
-      const active = r.m === state.ring;
-      const inside = r.m <= state.ring;
+    state.rings.forEach((m) => {
+      const active = m === state.ring;
+      const inside = m <= state.ring;
       L.circle(D.CENTER, {
-        radius: r.m, interactive: false,
+        radius: m, interactive: false,
         color: active ? '#0f766e' : '#0f766e', weight: active ? 2.5 : 1.2, opacity: inside ? 0.9 : 0.35,
         dashArray: active ? null : '5 6', fillColor: '#14b8a6', fillOpacity: active ? 0.07 : 0,
       }).addTo(ringLayer);
-      const top = [D.CENTER[0] + r.m / 111320, D.CENTER[1]];
+      const top = [D.CENTER[0] + m / 111320, D.CENTER[1]];
       const px = map.latLngToContainerPoint(top).distanceTo(map.latLngToContainerPoint(D.CENTER));
       if (px < 70 && !active) return; // cincin terlalu kecil di layar: labelnya disembunyikan supaya tidak bertumpuk
-      L.marker(top, { interactive: false, keyboard: false, icon: L.divIcon({ className: `ring-label${active ? ' is-active' : ''}`, html: r.label, iconSize: null }) }).addTo(ringLayer);
+      L.marker(top, { interactive: false, keyboard: false, icon: L.divIcon({ className: `ring-label${active ? ' is-active' : ''}`, html: fmtDist(m), iconSize: null }) }).addTo(ringLayer);
     });
   }
 
@@ -121,13 +127,13 @@
     L.polyline([D.CENTER, [f.lat, f.lng]], { color: '#0b1d24', weight: 5, opacity: 0.18, interactive: false }).addTo(lineLayer);
     L.polyline([D.CENTER, [f.lat, f.lng]], { color: c.color, weight: 3, dashArray: '8 7', interactive: false }).addTo(lineLayer);
     const mid = [(D.CENTER[0] + f.lat) / 2, (D.CENTER[1] + f.lng) / 2];
-    L.marker(mid, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'dist-label', iconSize: null, html: `<b>${fmtDist(f.garis)}</b><span>±${f.menit} mnt</span>` }) }).addTo(lineLayer);
+    L.marker(mid, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'dist-label', iconSize: null, html: `<b>${fmtDist(f.garis)}</b><span>garis lurus</span>` }) }).addTo(lineLayer);
     drawFacilities();
     if (fly) map.flyToBounds(L.latLngBounds([D.CENTER, [f.lat, f.lng]]).pad(0.35), { duration: reduceMotion ? 0 : 0.6, maxZoom: 16 });
     $$('[data-fac]').forEach((el) => el.classList.toggle('is-selected', el.dataset.fac === id));
     const row = $(`#nearest [data-fac="${id}"]`) || $(`#all-list [data-fac="${id}"]`);
     if (row && !fly) row.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
-    toast(`${f.nama}: ${fmtDist(f.garis)} garis lurus, ±${fmtDist(f.jalan)} lewat jalan`);
+    toast(`${f.nama}: ${fmtDist(f.garis)} garis lurus dari Vazza Living`);
   }
   function clearSelection() { state.selected = null; lineLayer.clearLayers(); $$('[data-fac].is-selected').forEach((el) => el.classList.remove('is-selected')); drawFacilities(); }
   map.on('click', clearSelection);
@@ -135,15 +141,13 @@
   // ---------- lapisan contoh ----------
   const FLOOD_C = { 1: '#1a7f37', 2: '#5fb34a', 3: '#f2b632', 4: '#ea6a47', 5: '#b42318' };
   const floodLayer = L.layerGroup(D.FLOOD.map((z) => L.polygon(z.poly, { color: FLOOD_C[z.kelas], weight: 1, fillColor: FLOOD_C[z.kelas], fillOpacity: 0.42 }).bindTooltip(`Bahaya banjir: ${z.label} (contoh)`, { sticky: true })));
-  const zntColor = (v) => (v >= 11.5 ? '#7c2d12' : v >= 10 ? '#c2410c' : v >= 9 ? '#f97316' : v >= 8 ? '#fdba74' : '#fed7aa');
-  const zntLayer = L.layerGroup(D.ZNT.map((z) => L.polygon(z.poly, { color: '#fff', weight: 1, fillColor: zntColor(z.nilai), fillOpacity: 0.45 }).bindTooltip(`ZNT contoh: Rp${nf.format(z.nilai)} jt/m²`, { sticky: true })));
-  const LAYERS = { fasilitas: facLayer, cincin: ringLayer, banjir: floodLayer, znt: zntLayer };
+  const LAYERS = { fasilitas: facLayer, cincin: ringLayer, banjir: floodLayer };
   function setLayer(id, on) {
     const lyr = LAYERS[id];
     if (on) lyr.addTo(map); else map.removeLayer(lyr);
     const cb = $(`[data-layer="${id}"]`); if (cb) cb.checked = on;
     $$(`[data-toggle-layer="${id}"]`).forEach((b) => { b.textContent = b.textContent.replace(/^(Tampilkan|Sembunyikan)/, on ? 'Sembunyikan' : 'Tampilkan'); b.setAttribute('aria-pressed', String(on)); });
-    if (id === 'banjir' || id === 'znt') { lyr.eachLayer((l) => l.bringToBack()); }
+    if (id === 'banjir') { lyr.eachLayer((l) => l.bringToBack()); }
     renderLegend();
   }
   $$('[data-layer]').forEach((cb) => cb.addEventListener('change', () => setLayer(cb.dataset.layer, cb.checked)));
@@ -156,7 +160,6 @@
   function renderLegend() {
     const parts = [];
     if (map.hasLayer(floodLayer)) parts.push(`<h4>Bahaya banjir <em>contoh</em></h4><div class="lg-row">${['Sangat rendah', 'Rendah', 'Sedang', 'Tinggi', 'Sangat tinggi'].map((t, i) => `<span><i style="background:${FLOOD_C[i + 1]}"></i>${t}</span>`).join('')}</div>`);
-    if (map.hasLayer(zntLayer)) parts.push(`<h4>Nilai tanah (juta Rp/m²) <em>contoh</em></h4><div class="lg-row">${[['< 8', 7.5], ['8–9', 8.5], ['9–10', 9.5], ['10–11,5', 10.5], ['≥ 11,5', 12]].map(([t, v]) => `<span><i style="background:${zntColor(v)}"></i>${t}</span>`).join('')}</div>`);
     $('#legend').innerHTML = parts.join('');
     $('#legend').hidden = !parts.length;
   }
@@ -169,18 +172,21 @@
   });
   document.addEventListener('click', (e) => {
     if (!$('#layers').hidden && !e.target.closest('#layers, #btn-layers')) { $('#layers').hidden = true; btnLayers.setAttribute('aria-expanded', 'false'); }
+    if (!$('#ringcfg').hidden && !e.composedPath().some((el) => el.id === 'ringcfg' || el.id === 'btn-ringcfg')) closeRingCfg();
   });
   $('#btn-recenter').addEventListener('click', () => fitRing());
 
   // ======================================================
   // KONTROL: cincin & kategori
   // ======================================================
-  $('#rings').innerHTML = D.RINGS.map((r) => `<button type="button" role="radio" data-m="${r.m}">${r.label}</button>`).join('');
+  function buildRingButtons() {
+    $('#rings').innerHTML = state.rings.map((m) => `<button type="button" role="radio" data-m="${m}">${fmtDist(m)}</button>`).join('');
+  }
   $('#rings').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setRing(Number(b.dataset.m)); });
   $('#rings').addEventListener('keydown', (e) => {
     if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
-    const i = D.RINGS.findIndex((r) => r.m === state.ring) + (e.key === 'ArrowRight' ? 1 : -1);
-    if (D.RINGS[i]) { setRing(D.RINGS[i].m); $(`#rings [data-m="${D.RINGS[i].m}"]`).focus(); }
+    const i = state.rings.indexOf(state.ring) + (e.key === 'ArrowRight' ? 1 : -1);
+    if (state.rings[i]) { setRing(state.rings[i]); $(`#rings [data-m="${state.rings[i]}"]`).focus(); }
   });
   function fitRing() {
     const b = L.latLng(D.CENTER).toBounds(state.ring * 2.15);
@@ -212,7 +218,7 @@
   // ======================================================
   // PANEL FASILITAS
   // ======================================================
-  const ringLabel = () => D.RINGS.find((r) => r.m === state.ring).label;
+  const ringLabel = () => fmtDist(state.ring);
   function summarySentence() {
     const inR = FAC.filter((f) => f.garis <= state.ring);
     const n = (cat) => inR.filter((f) => f.cat === cat).length;
@@ -221,9 +227,11 @@
     if (n('kesehatan')) bits.push(`${n('kesehatan')} fasilitas kesehatan`);
     if (n('ibadah')) bits.push(`${n('ibadah')} tempat ibadah`);
     if (n('belanja')) bits.push(`${n('belanja')} tempat belanja`);
-    const list = bits.length > 1 ? `${bits.slice(0, -1).join(', ')}, dan ${bits.at(-1)}` : bits[0] || 'belum ada fasilitas tercatat';
-    const tr = NEAREST.transportasi;
-    return `Dalam radius ${ringLabel()} dari Vazza Living terdapat ${list}. ${tr ? `${tr.type} terdekat berjarak sekitar ${fmtDist(tr.jalan)} lewat jalan, kurang lebih ${tr.menit} menit berkendara.` : ''}`;
+    if (n('layanan')) bits.push(`${n('layanan')} kantor layanan publik`);
+    const list = bits.length > 1 ? `${bits.slice(0, -1).join(', ')}, dan ${bits.at(-1)}` : bits[0] || 'belum ada fasilitas yang tercatat';
+    const tr = NEAREST.transportasi, ks = NEAREST.kesehatan;
+    const near = [tr && `${tr.type.toLowerCase()} terdekat sekitar ${fmtDist(tr.garis)}`, ks && `${ks.type.toLowerCase()} terdekat sekitar ${fmtDist(ks.garis)}`].filter(Boolean);
+    return `Dalam radius ${ringLabel()} dari Vazza Living terdapat ${inR.length} fasilitas publik, di antaranya ${list}.${near.length ? ` Diukur garis lurus, ${near.join(' dan ')}.` : ''}`;
   }
 
   function renderPanel() {
@@ -238,7 +246,7 @@
       return `<li><button type="button" class="near" data-fac="${f.id}" style="--c:${c.color}">
         <span class="near__icon">${icon(c.icon, 18)}</span>
         <span class="near__txt"><small>${esc(c.label)}</small><b>${esc(f.nama)}</b></span>
-        <span class="near__num"><b>${fmtDist(f.garis)}</b><small>${fmtDist(f.jalan)} · ±${f.menit} mnt</small></span>
+        <span class="near__num"><b>${fmtDist(f.garis)}</b><small>${f.garis <= state.ring ? 'di dalam radius' : 'di luar radius'}</small></span>
       </button></li>`;
     }).join('');
 
@@ -291,7 +299,7 @@
     const b = e.target.closest('[data-q]'); if (!b) return;
     const f = FAC.find((x) => x.id === b.dataset.q);
     if (!state.cats.has(f.cat)) { state.cats = new Set(D.CATEGORIES.map((c) => c.id)); $$('[data-cat]', chips).forEach((x) => { x.setAttribute('aria-pressed', 'true'); x.classList.remove('is-dim'); }); }
-    if (f.garis > state.ring) { const r = D.RINGS.find((x) => x.m >= f.garis) || D.RINGS.at(-1); setRing(r.m); }
+    if (f.garis > state.ring) setRing(state.rings.find((m) => m >= f.garis) || state.rings.at(-1));
     qList.hidden = true; q.value = f.nama;
     openTab('fasilitas'); renderPanel(); select(f.id);
   });
@@ -338,11 +346,11 @@
   const img = (src, alt, cls) => `<img class="${cls}" src="${src}" alt="${esc(alt)}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'${cls} img-missing',textContent:'${esc(alt)} menyusul'}))" />`;
   const units = [...D.UNITS].sort((a, b) => (b.unggulan ? 1 : 0) - (a.unggulan ? 1 : 0));
   $('#units').innerHTML = units.map((u) => `<article class="unit${u.unggulan ? ' unit--feat' : ''}">
-    ${u.unggulan ? `<span class="unit__badge">Tipe unggulan</span>${img(u.denah, `Denah ${u.nama}`, 'unit__thumb')}` : ''}
+    ${u.unggulan ? `<span class="unit__badge">Denah tersedia</span>${img(u.denah, `Denah ${u.nama}`, 'unit__thumb')}` : ''}
     <h3>${esc(u.nama)}${u.dimensi ? ` <small>${esc(u.dimensi)}</small>` : ''}</h3>
     <p class="unit__size"><b>${u.lt}</b>/<b>${u.lb}</b> m²<small>tanah / bangunan${u.lantai ? ` · ${u.lantai} lantai` : ''}</small></p>
     <ul>${facts(u)}</ul>
-    ${u.unggulan ? `<button class="btn btn--primary btn--sm" type="button" data-unit="${esc(u.nama)}">Lihat denah</button>` : '<span class="unit__price">Harga: hubungi sales</span>'}
+    ${u.unggulan ? `<button class="btn btn--primary btn--sm" type="button" data-unit="${esc(u.nama)}">Lihat denah</button>` : '<span class="unit__price">Denah menyusul</span>'}
   </article>`).join('');
   $('#units').addEventListener('click', (e) => {
     const b = e.target.closest('[data-unit]'); if (!b) return;
@@ -354,10 +362,8 @@
         <div class="unit-detail__stats"><div><b>${u.lt}</b><small>m² tanah</small></div><div><b>${u.lb}</b><small>m² bangunan</small></div><div><b>${u.lantai || '-'}</b><small>lantai</small></div></div>
         <ul class="unit-detail__facts">${facts(u)}</ul>
         ${u.ruang ? `<ul class="unit-detail__rooms">${u.ruang.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
-        <p class="note">Sumber: brosur resmi Vazza Living (PT Jaya Real Property). Harga dan ketersediaan: hubungi sales.</p>
-        <a class="btn btn--primary btn--block" href="#kontak" data-open-contact>Tanya tipe ${esc(u.nama)}</a>
+        <p class="note">Sumber: brosur resmi Vazza Living, PT Jaya Real Property.</p>
       </div></div>`;
-    $('[data-open-contact]', $('#unit-body')).addEventListener('click', (ev) => { ev.preventDefault(); $('#dlg-unit').close(); $('#dlg-contact').showModal(); });
     $('#dlg-unit').showModal();
   });
 
@@ -369,7 +375,7 @@
   $('#mv-full').addEventListener('click', () => { const w = $('.mv'); (document.fullscreenElement ? document.exitFullscreen() : w.requestFullscreen?.())?.catch?.(() => {}); });
 
   // ======================================================
-  // MODE PRESENTASI, KONTAK, TOAST
+  // MODE PRESENTASI, TENTANG, TOAST
   // ======================================================
   $('#btn-present').addEventListener('click', (e) => {
     const on = document.body.classList.toggle('is-present');
@@ -377,7 +383,60 @@
     if (on) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     setTimeout(() => map.invalidateSize(), 250);
   });
-  $$('[data-open-contact]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); $('#dlg-contact').showModal(); }));
+  $('#about-ncat').textContent = D.CATEGORIES.length;
+  $$('[data-open-about]').forEach((a) => a.addEventListener('click', () => $('#dlg-about').showModal()));
+
+  // ======================================================
+  // PENGATURAN CINCIN RADIUS
+  // ======================================================
+  const rcForm = $('#ringcfg'), rcList = $('#ringcfg-list'), rcErr = $('#ringcfg-err'), btnRc = $('#btn-ringcfg');
+  $('#rc-min').textContent = fmtDist(LIM.min); $('#rc-max').textContent = fmtDist(LIM.max); $('#rc-count').textContent = LIM.count;
+  const rcRow = (m) => `<li><label><span class="sr">Cincin</span><input type="number" inputmode="numeric" min="${LIM.min}" max="${LIM.max}" step="50" value="${m}" required /><span class="unit-m">m</span></label>
+    <button class="iconbtn iconbtn--sm" type="button" data-rc-del aria-label="Hapus cincin ${fmtDist(m)}"><svg viewBox="0 0 24 24"><path d="M5 11h14v2H5z"/></svg></button></li>`;
+  function fillRingCfg(arr) {
+    rcList.innerHTML = arr.map(rcRow).join('');
+    rcErr.textContent = '';
+    $('#ringcfg-add').disabled = arr.length >= LIM.count;
+    $$('[data-rc-del]', rcList).forEach((b) => { b.disabled = arr.length <= 1; });
+  }
+  const readRingCfg = () => $$('input', rcList).map((i) => i.value);
+  function openRingCfg() {
+    fillRingCfg(state.rings); rcForm.hidden = false; btnRc.setAttribute('aria-expanded', 'true');
+    $('#layers').hidden = true; btnLayers.setAttribute('aria-expanded', 'false');
+    $('input', rcList)?.focus();
+  }
+  function closeRingCfg() { rcForm.hidden = true; btnRc.setAttribute('aria-expanded', 'false'); }
+  btnRc.addEventListener('click', () => (rcForm.hidden ? openRingCfg() : closeRingCfg()));
+  $('#ringcfg-close').addEventListener('click', () => { closeRingCfg(); btnRc.focus(); });
+  rcForm.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeRingCfg(); btnRc.focus(); } });
+  rcList.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-rc-del]')) return;
+    e.target.closest('li').remove();
+    fillRingCfg(readRingCfg());
+  });
+  $('#ringcfg-add').addEventListener('click', () => {
+    const cur = cleanRings(readRingCfg());
+    const next = Math.min(LIM.max, (cur.at(-1) || 500) + 500);
+    fillRingCfg([...readRingCfg(), cur.includes(next) ? '' : next]);
+    $$('input', rcList).at(-1).focus();
+  });
+  $('#ringcfg-reset').addEventListener('click', () => fillRingCfg(D.RINGS));
+  rcForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const raw = readRingCfg();
+    const bad = raw.find((v) => v === '' || !(Number(v) >= LIM.min && Number(v) <= LIM.max));
+    if (bad !== undefined) { rcErr.textContent = `Setiap cincin harus diisi angka ${LIM.min} sampai ${LIM.max} meter.`; return; }
+    const rings = cleanRings(raw);
+    applyRings(rings);
+    closeRingCfg(); btnRc.focus();
+    toast(`Cincin radius diperbarui: ${rings.map(fmtDist).join(', ')}`);
+  });
+  function applyRings(rings) {
+    state.rings = rings;
+    try { localStorage.setItem(RING_KEY, JSON.stringify(rings)); } catch { /* mode privat */ }
+    buildRingButtons();
+    setRing(rings.includes(state.ring) ? state.ring : closest(rings, state.ring));
+  }
 
   let tt;
   function toast(msg) {
@@ -411,6 +470,7 @@
   setSheet('half');
 
   // ---------- mulai ----------
+  buildRingButtons();
   setRing(state.ring);
   map.whenReady(() => setTimeout(() => map.invalidateSize(), 50));
   addEventListener('resize', () => map.invalidateSize());
