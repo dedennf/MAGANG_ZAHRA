@@ -105,8 +105,8 @@ const toPublic = (r) => ({
 });
 const toAdmin = (r) => ({ ...toPublic(r), osm: r.osm_ref, catatan: r.catatan || '', tampil: !!r.tampil, disunting: !!r.disunting });
 
-// ---------- isi awal dari frontend/vazza/fasilitas-osm.js ----------
-const OSM_FILE = path.join(FRONTEND_DIR, 'vazza', 'fasilitas-osm.js');
+// ---------- isi awal dari frontend/js/fasilitas-osm.js ----------
+const OSM_FILE = path.join(FRONTEND_DIR, 'js', 'fasilitas-osm.js');
 function readStaticOsm() {
   try {
     const txt = fs.readFileSync(OSM_FILE, 'utf8');
@@ -208,10 +208,27 @@ async function refreshFromOsm({ fetchImpl } = {}) {
   return { ...meta, diperbarui: tulis.length, dihapus: hapus.length, dipertahankan };
 }
 
-/** Satu paket untuk halaman publik. */
+/** Identitas pembuat (menu Identitas di admin) dalam bentuk yang dipakai halaman. */
+function pembuatDari(id) {
+  return {
+    nama: id.nama || id.panggilan || null, nim: id.nim, prodi: id.prodi, kampus: id.universitas,
+    tempat: id.tempat_magang, divisi: id.divisi_magang, periode: id.periode_magang,
+    pembimbing: [id.pembimbing_lapangan, id.pembimbing_akademik].filter(Boolean).join(', ') || null,
+    foto: id.foto || null, logo_kampus: id.logo_kampus || null,
+  };
+}
+
+/** Satu paket untuk halaman publik. Fasilitas tetap kosong (halaman pakai data statis) bila tabelnya belum ada. */
 async function getPublic() {
-  const [pengaturan, fasilitas, sumber] = [await getSettings(), await listFasilitas(), await getOsmMeta()];
-  return { meta: { osm: sumber, jumlah: fasilitas.length }, pengaturan, fasilitas };
+  const repo = require('./repo');
+  const konten = require('./konten');
+  const pengaturan = await getSettings().catch(async () => ({ ...DEFAULT_VAZZA, ...((await db().getSetting('vazza')) || {}) }));
+  const [kontenWeb, identitas] = [await konten.getKonten(), await repo.getIdentity()];
+  let fasilitas = [], sumber = null;
+  try { [fasilitas, sumber] = [await listFasilitas(), await getOsmMeta()]; } catch (e) {
+    if (!e.expose) console.error('[WebGIS Vazza] Fasilitas belum bisa dibaca:', e.message);
+  }
+  return { meta: { osm: sumber, jumlah: fasilitas.length }, pengaturan, konten: kontenWeb, pembuat: pembuatDari(identitas), fasilitas };
 }
 
 module.exports = {

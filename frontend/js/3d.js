@@ -8,7 +8,7 @@
   const mv = $('#mv');
   const START = { orbit: mv.getAttribute('camera-orbit'), target: 'auto auto auto', fov: 'auto' };
 
-  const CONTOH = { nama: 'Rumah contoh bentuk sederhana', file: '../models/rumah-contoh.glb', hotspots: D.HOTSPOTS, contoh: true };
+  const CONTOH = { nama: 'Rumah contoh bentuk sederhana', file: 'models/rumah-contoh.glb', hotspots: D.HOTSPOTS, contoh: true };
   let HS = [];
 
   // ---------- titik label di model dan daftar bagian rumah ----------
@@ -30,7 +30,7 @@
   }
 
   // ---------- pilih model: hasil unggahan admin terdekat dari Vazza, atau model contoh ----------
-  const absUrl = (u) => (/^(https?:|blob:|data:|\/|\.\.\/)/.test(u) ? u : `/${u}`);
+  const absUrl = (u) => (/^(https?:|blob:|data:|\/)/.test(u) ? u : `/${u}`);
   const jarak = ([la1, lo1], [la2, lo2]) => {
     const r = Math.PI / 180, x = Math.sin(((la2 - la1) * r) / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin(((lo2 - lo1) * r) / 2) ** 2;
     return 2 * 6371008.8 * Math.asin(Math.sqrt(x));
@@ -41,6 +41,7 @@
     if (m.poster) mv.poster = absUrl(m.poster);
     mv.alt = `Model 3D ${m.nama}`;
     renderHotspots(m.hotspots || []);
+    renderAcuan(m.tipe);
     if (!m.contoh) {
       const ak = m.akuisisi || {};
       const nf = (v) => Number(v).toLocaleString('id-ID');
@@ -98,15 +99,27 @@
   });
   mv.addEventListener('error', () => { $('#mv-hint').textContent = 'Model 3D gagal dimuat. Coba muat ulang halaman.'; });
 
-  // ---------- acuan tipe Pearl & kredit ----------
-  const u = D.UNITS.find((x) => x.unggulan) || D.UNITS[0];
-  $('#pearl').innerHTML = [
-    ['Luas tanah / bangunan', `${u.lt} / ${u.lb} m²`],
-    ['Dimensi kavling', u.dimensi ? `${u.dimensi} m` : '-'],
-    ['Lantai', u.lantai || '-'],
-    ['Kamar tidur / mandi', `${u.kt} / ${u.km}`],
-    ['Carport', u.carport || '-'],
-  ].map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
-  const P = D.PEMBUAT;
-  $('#credit-line').innerHTML = `Dibuat oleh <b>${esc(P.nama)}</b> (${esc(P.kampus)}) sebagai output magang di ${esc(P.tempat)}, ${P.tahun}.`;
+  // ---------- tipe unit acuan (sesuai tipe model bila ada) & kredit ----------
+  function renderAcuan(tipe) {
+    const U = K.unit || [];
+    const u = U.find((x) => tipe && x.nama.toLowerCase() === String(tipe).toLowerCase()) || U.find((x) => x.denah) || U[0];
+    $('#card-acuan').hidden = !u;
+    if (!u) return;
+    const ada = (v) => v !== null && v !== undefined && v !== '';
+    $('#acuan-title').textContent = `Tipe ${u.nama} sebagai acuan`;
+    $('#pearl').innerHTML = [
+      ['Luas tanah / bangunan', `${ada(u.lt) ? u.lt : '-'} / ${ada(u.lb) ? u.lb : '-'} m²`],
+      ['Dimensi kavling', u.dimensi ? `${u.dimensi} m` : '-'],
+      ['Lantai', ada(u.lantai) ? u.lantai : '-'],
+      ['Kamar tidur / mandi', `${ada(u.kt) ? u.kt : '-'} / ${ada(u.km) ? u.km : '-'}`],
+      ['Carport', ada(u.carport) ? u.carport : '-'],
+    ].map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
+  }
+  const K = D.KONTEN || {};
+  const fasad = K.proyek?.foto;
+  if (fasad) { $('#acuan-img').src = fasad; $('#acuan-img').alt = K.proyek.keterangan_foto || 'Foto proyek'; } else $('#acuan-img').remove();
+  if (K.logo) $('#brand-logo').src = K.logo; else $('#brand-logo').remove();
+  if (K.judul) $('#brand-sub').textContent = K.judul;
+  renderAcuan(null);
+  $('#credit-line').innerHTML = D.kredit(D.PEMBUAT || {});
 })();

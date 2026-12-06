@@ -18,9 +18,8 @@ before(async () => {
 
 require('./suite')({ cleanup: () => fake.stop() });
 
-test('Supabase: bucket publik dibuat, impor lewat fungsi database, data dibaca per halaman', async () => {
+test('Supabase: bucket publik dibuat, data dibaca per halaman', async () => {
   assert.equal(fake.buckets.get(BUCKET)?.public, true);
-  assert.ok(fake.calls.rpc >= 1, 'import CSV memakai fungsi import_listings');
   assert.ok(fake.calls.pages >= 1);
   assert.ok(fake.db.settings.get('seeded'));
 });

@@ -1,568 +1,328 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Geodata Harga Properti Kawasan Bintaro | Prototipe Luaran Magang</title>
-  <meta name="description" content="Peta interaktif sebaran harga properti per meter persegi di kawasan Bintaro dan sekitarnya, lengkap dengan model 3D, foto udara, tren tahunan, dan tabel listing." />
-  <meta name="theme-color" content="#0f766e" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230f766e'/%3E%3Cpath fill='%23fff' d='M12 4 5 8v8l7 4 7-4V8l-7-4Zm0 1.8 5.2 3L12 11.8 6.8 8.8 12 5.8Z'/%3E%3C/svg%3E" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>WebGIS Vazza Living · Aksesibilitas Fasilitas Publik</title>
+  <meta name="description" content="WebGIS analisis radius fasilitas publik di sekitar Vazza Living at Graha Raya, dilengkapi data lingkungan dan rumah contoh 3D. Output kegiatan magang di PT Jaya Real Property." />
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230f766e'/%3E%3Cpath fill='%23fff' d='M12 4 4 10.5V20h5.5v-5h5v5H20v-9.5L12 4Z'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,600;6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-  <link rel="stylesheet" href="css/style.css" />
-  <script>document.documentElement.classList.add('js');</script>
+  <link rel="stylesheet" href="css/vazza.css" />
 </head>
 <body>
-  <a class="skip-link" href="#peta">Lewati ke peta</a>
+  <a class="skip" href="#panel">Lewati ke panel informasi</a>
 
-  <!-- ============ NAVBAR ============ -->
-  <header class="nav" id="top">
-    <div class="container nav__inner">
-      <a class="brand" href="#top" aria-label="GeoProperti, kembali ke atas">
-        <img class="brand__campus" data-logo-kampus alt="Logo Universitas Pendidikan Indonesia" width="34" height="34" />
-        <span class="campus__fallback" aria-hidden="true">UPI</span>
-        <span class="brand__divider" aria-hidden="true"></span>
-        <span class="brand__mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2 3 7v10l9 5 9-5V7l-9-5Zm0 2.3 6.9 3.8L12 12 5.1 8.1 12 4.3ZM5 9.8l6 3.4v6.6l-6-3.3V9.8Zm8 10V13.2l6-3.4v6.7l-6 3.3Z"/></svg>
-        </span>
-        <span class="brand__text">Geo<strong>Properti</strong></span>
-      </a>
-      <button class="nav__toggle" type="button" aria-expanded="false" aria-controls="nav-menu" aria-label="Buka menu">
-        <span></span><span></span><span></span>
-      </button>
-      <nav id="nav-menu" class="nav__menu" aria-label="Navigasi utama">
-        <a href="#latar">Latar</a>
-        <a href="#peta">Peta</a>
-        <a href="#model3d">Model 3D</a>
-        <a href="#insight">Analisis</a>
-        <a href="#tren">Tren</a>
-        <a href="#data">Data</a>
-        <a href="#metodologi">Metodologi</a>
-        <a href="#tentang">Pembuat</a>
-        <a class="nav__cta" href="vazza/">WebGIS Vazza</a>
-      </nav>
-    </div>
+  <!-- ================= BAR ATAS ================= -->
+  <header class="top">
+    <a class="brand" href="./" aria-label="Vazza Living at Graha Raya">
+      <img class="brand__logo" id="brand-logo" alt="Logo pengembang" onerror="this.remove()" />
+      <span class="brand__mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 3 10v11h6.5v-6h5v6H21V10l-9-7Z"/></svg></span>
+      <span class="brand__text"><strong id="brand-title">WebGIS Vazza Living</strong><span id="brand-sub">Aksesibilitas fasilitas publik · Graha Raya</span></span>
+    </a>
+
+    <label class="search" for="q">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 0 1 5.9 12.1l4.8 4.8-1.4 1.4-4.8-4.8A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/></svg>
+      <input id="q" type="search" placeholder="Cari fasilitas publik" autocomplete="off" />
+      <ul class="search__list" id="q-list" role="listbox" hidden></ul>
+    </label>
+
+    <span class="proto-pill" title="Titik pusat, nama, dan posisi fasilitas di versi ini masih data contoh">Data contoh</span>
+    <a class="btn btn--ghost top__3d" href="3d.html">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 2.3L5.4 8 12 11.7 18.6 8 12 4.3ZM5 9.7v6.1l6 3.4v-6.2L5 9.7Zm14 0-6 3.3v6.2l6-3.4V9.7Z"/></svg>
+      <span>Rumah 3D</span>
+    </a>
+    <button class="btn btn--ghost top__about" type="button" data-open-about>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm-1 7h2v6h-2v-6Zm0-4h2v2h-2V7Z"/></svg>
+      <span>Tentang &amp; metode</span>
+    </button>
   </header>
 
-  <main>
-    <!-- ============ HERO ============ -->
-    <section class="hero">
-      <div class="container hero__grid">
-        <div class="hero__text">
-          <p class="kicker">Geodata &middot; Harga Properti</p>
-          <h1>Peta Sebaran Harga Properti per m&sup2; di Kawasan Bintaro</h1>
-          <p class="lead">
-            Harga properti per meter persegi dipetakan ke dalam grid heksagon, jadi kawasan yang mahal
-            dan yang masih terjangkau langsung terbaca dalam sekali lihat.
-          </p>
-          <div class="hero__cta">
-            <a class="btn btn--lg" href="#peta">
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="m15 4-6-2-6 2v18l6-2 6 2 6-2V2l-6 2Zm-6 0 6 2v14l-6-2V4Z"/></svg>
-              Jelajahi peta
-            </a>
-            <a class="btn btn--lg btn--ghost" href="vazza/">WebGIS Vazza Living</a>
-            <a class="btn btn--lg btn--ghost" href="#model3d">Lihat model 3D</a>
-          </div>
-          <div class="byline">
-            <span class="avatar" data-avatar aria-hidden="true">Z</span>
-            <div class="byline__text">
-              <strong data-id="nama">Zahra</strong>
-              <span data-id="nim_prodi"></span>
-              <span>Luaran magang &middot; <span data-id="tempat_magang"></span> &middot; <time datetime="2026-12-03">3 Des 2026</time></span>
-            </div>
-          </div>
-        </div>
+  <main class="app">
+    <!-- ================= PETA ================= -->
+    <section class="mapwrap" aria-label="Peta fasilitas publik di sekitar Vazza Living">
+      <div id="map" role="application" aria-label="Peta interaktif"></div>
 
-        <aside class="glance" aria-labelledby="glance-title">
-          <div class="glance__head">
-            <h2 id="glance-title">Sekilas angka</h2>
-            <span class="glance__scope" id="kpi-avg-hint">&nbsp;</span>
-          </div>
-          <div class="kpis">
-            <article class="kpi">
-              <p class="kpi__label">Rata-rata / m&sup2;</p>
-              <p class="kpi__value" id="kpi-avg">&ndash;</p>
-            </article>
-            <article class="kpi">
-              <p class="kpi__label">Median / m&sup2;</p>
-              <p class="kpi__value" id="kpi-median">&ndash;</p>
-            </article>
-            <article class="kpi">
-              <p class="kpi__label">Kenaikan tahunan</p>
-              <p class="kpi__value" id="kpi-yoy">&ndash;</p>
-              <p class="kpi__hint" id="kpi-yoy-hint">&nbsp;</p>
-            </article>
-            <article class="kpi">
-              <p class="kpi__label">Zona termahal</p>
-              <p class="kpi__value" id="kpi-top">&ndash;</p>
-              <p class="kpi__hint" id="kpi-top-hint">&nbsp;</p>
-            </article>
-          </div>
-          <p class="pill-note" role="note">
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-6h2v6Zm0-8h-2V7h2v2Z"/></svg>
-            <span><strong>Prototipe:</strong> angka masih data contoh, bukan data resmi.</span>
-          </p>
-        </aside>
+      <!-- filter kategori -->
+      <div class="chips" id="chips" role="group" aria-label="Saring kategori fasilitas"></div>
+
+      <!-- kontrol bawah: cincin radius -->
+      <div class="mapbar">
+        <div class="ringbar">
+          <div class="seg" role="radiogroup" aria-label="Radius analisis" id="rings"></div>
+          <button class="iconbtn" type="button" id="btn-ringcfg" aria-label="Atur cincin radius" aria-expanded="false" aria-controls="ringcfg" title="Atur cincin radius">
+            <svg viewBox="0 0 24 24"><path d="M3 6h9.2a3 3 0 0 1 5.6 0H21v2h-3.2a3 3 0 0 1-5.6 0H3V6Zm12 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2ZM3 16h3.2a3 3 0 0 1 5.6 0H21v2h-9.2a3 3 0 0 1-5.6 0H3v-2Zm6 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg>
+          </button>
+        </div>
+        <div class="mapbar__btns">
+          <button class="iconbtn" type="button" id="btn-recenter" aria-label="Kembali ke Vazza Living" title="Kembali ke Vazza Living">
+            <svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm-1-7h2v3.1A8 8 0 0 1 19.9 11H23v2h-3.1A8 8 0 0 1 13 19.9V23h-2v-3.1A8 8 0 0 1 4.1 13H1v-2h3.1A8 8 0 0 1 11 4.1V1Zm1 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z"/></svg>
+          </button>
+          <button class="iconbtn" type="button" id="btn-layers" aria-label="Lapisan peta" aria-expanded="false" aria-controls="layers" title="Lapisan peta">
+            <svg viewBox="0 0 24 24"><path d="m12 2 10 5.5-10 5.5L2 7.5 12 2Zm-7.7 9.6L12 15.8l7.7-4.2 2.3 1.3-10 5.5-10-5.5 2.3-1.3Zm0 4.5L12 20.3l7.7-4.2 2.3 1.3L12 23 2 17.4l2.3-1.3Z"/></svg>
+          </button>
+          <button class="iconbtn" type="button" id="btn-present" aria-label="Mode presentasi" aria-pressed="false" title="Mode presentasi (layar penuh)">
+            <svg viewBox="0 0 24 24"><path d="M3 3h7v2H5v5H3V3Zm11 0h7v7h-2V5h-5V3ZM3 14h2v5h5v2H3v-7Zm16 0h2v7h-7v-2h5v-5Z"/></svg>
+          </button>
+        </div>
       </div>
+
+      <!-- pengaturan cincin -->
+      <form class="ringcfg card" id="ringcfg" hidden novalidate>
+        <div class="ringcfg__head"><h3>Atur cincin radius</h3><button class="iconbtn iconbtn--sm" type="button" id="ringcfg-close" aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4 6.4 5Z"/></svg></button></div>
+        <p class="note">Isi jarak dalam meter, dari <b id="rc-min"></b> sampai <b id="rc-max"></b>. Paling banyak <b id="rc-count"></b> cincin.</p>
+        <ol class="ringcfg__list" id="ringcfg-list"></ol>
+        <p class="ringcfg__err" id="ringcfg-err" role="alert"></p>
+        <div class="ringcfg__row">
+          <button class="btn btn--ghost btn--sm" type="button" id="ringcfg-add">+ Tambah cincin</button>
+          <button class="link" type="button" id="ringcfg-reset">Kembalikan bawaan</button>
+        </div>
+        <button class="btn btn--primary btn--block" type="submit">Terapkan</button>
+      </form>
+
+      <!-- panel lapisan -->
+      <div class="layers card" id="layers" hidden>
+        <h3>Lapisan peta</h3>
+        <label class="switch"><input type="checkbox" data-layer="fasilitas" checked /><span>Fasilitas publik</span></label>
+        <label class="switch"><input type="checkbox" data-layer="cincin" checked /><span>Cincin radius</span></label>
+        <label class="switch"><input type="checkbox" data-layer="banjir" /><span>Bahaya banjir <em>(inaRISK, contoh)</em></span></label>
+        <label class="switch is-off" id="sw-ortho"><input type="checkbox" data-raster="ortho" disabled /><span>Foto udara drone <em data-raster-note="ortho">(belum ada data)</em></span></label>
+        <label class="switch" id="sw-dem" hidden><input type="checkbox" data-raster="dem" /><span>Elevasi DEM <em data-raster-note="dem"></em></span></label>
+        <label class="range" id="raster-opacity" hidden><span>Kepekatan foto udara <b id="raster-opacity-val">100%</b></span><input type="range" min="20" max="100" step="5" value="100" /></label>
+        <button class="btn btn--ghost btn--sm btn--block" type="button" data-open-tiff>Buka GeoTIFF dari komputer</button>
+        <h3>Peta dasar</h3>
+        <div class="basemaps" role="radiogroup" aria-label="Peta dasar" id="basemaps"></div>
+      </div>
+
+      <!-- legenda -->
+      <div class="legend card" id="legend" hidden></div>
     </section>
 
+    <!-- ================= PANEL ================= -->
+    <aside class="panel" id="panel" aria-label="Informasi lokasi">
+      <button class="sheet-handle" type="button" id="sheet-handle" aria-label="Perbesar atau perkecil panel"><span></span></button>
 
-    <!-- ============ LATAR ============ -->
-    <section class="section" id="latar">
-      <div class="container">
-        <header class="shead reveal">
-          <span class="shead__num" aria-hidden="true">01</span>
-          <div>
-            <p class="kicker">Latar belakang</p>
-            <h2>Kenapa harga properti perlu dipetakan</h2>
-            <p class="shead__lead" data-k="latar.lead"></p>
-          </div>
-        </header>
-
-        <div class="article reveal">
-          <div class="prose">
-            <p class="draft-note" role="note"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25Zm17.7-10.2a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z"/></svg> Teks dan angka di bagian ini masih contoh, menunggu finalisasi.</p>
-            <div data-k-paras="latar.paragraf"></div>
-          </div>
-
-          <aside class="card card--soft attrs">
-            <h3 class="card__title">Isi data per properti</h3>
-            <ul class="attrs__list" data-k-list="latar.data_properti"></ul>
-          </aside>
-        </div>
-
-        <h3 class="subhead reveal">Siapa yang terbantu</h3>
-        <div class="uses" data-k-list="latar.manfaat"></div>
+      <div class="tabs" role="tablist" aria-label="Isi panel">
+        <button role="tab" id="tab-fasilitas" aria-controls="p-fasilitas" aria-selected="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7Zm0 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/></svg>Fasilitas
+        </button>
+        <button role="tab" id="tab-lingkungan" aria-controls="p-lingkungan" aria-selected="false" tabindex="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 8C8 10 5.9 16.2 3.8 21.3l1.9.7.9-2.3c.5.2 1 .3 1.4.3C19 20 22 3 22 3c-1 2-8 2.3-13 3.3S2 11.5 2 13.5 3.8 17.3 3.8 17.3C7 8 17 8 17 8Z"/></svg>Lingkungan
+        </button>
+        <button role="tab" id="tab-proyek" aria-controls="p-proyek" aria-selected="false" tabindex="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 10v11h6.5v-6h5v6H21V10l-9-7Z"/></svg>Proyek
+        </button>
       </div>
-    </section>
 
-    <!-- ============ PETA ============ -->
-    <section class="section section--map" id="peta">
-      <div class="container">
-        <header class="shead reveal">
-          <span class="shead__num" aria-hidden="true">02</span>
-          <div>
-            <p class="kicker">Peta interaktif</p>
-            <h2>Di mana harga paling tinggi</h2>
-            <p class="shead__lead">Warna sel menunjukkan rata-rata harga per m&sup2;. Makin gelap, makin mahal. Ketuk sel untuk melihat detail dan tren lima tahunnya.</p>
+      <div class="panel__body">
+        <!-- ---------- TAB FASILITAS ---------- -->
+        <section role="tabpanel" id="p-fasilitas" aria-labelledby="tab-fasilitas">
+          <div class="summary card card--accent">
+            <span class="eyebrow">Ringkasan radius <b id="sum-r">2 km</b></span>
+            <p id="sum-text"></p>
+            <button class="link" type="button" id="btn-copy">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h11a2 2 0 0 1 2 2v11h-2V5H8V3ZM4 7h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm0 2v11h11V9H4Z"/></svg>
+              Salin ringkasan
+            </button>
           </div>
-        </header>
 
-        <div class="mapwrap">
-          <aside class="panel" aria-label="Pengaturan peta">
-            <fieldset class="group">
-              <legend class="group__label" id="lbl-tipe">Jenis properti</legend>
-              <div class="seg" role="radiogroup" aria-labelledby="lbl-tipe" id="ctl-tipe">
-                <button type="button" role="radio" aria-checked="true" data-value="rumah">Rumah</button>
-                <button type="button" role="radio" aria-checked="false" data-value="ruko">Ruko</button>
-                <button type="button" role="radio" aria-checked="false" data-value="kavling">Kavling</button>
-              </div>
-            </fieldset>
-
-            <div class="group">
-              <label class="group__label" for="ctl-tahun">Tahun <output id="out-tahun" for="ctl-tahun">2025</output></label>
-              <input type="range" id="ctl-tahun" min="2021" max="2025" step="1" value="2025" />
-              <div class="ticks" id="ticks-tahun" aria-hidden="true"></div>
-              <button class="btn btn--ghost btn--sm btn--block" id="btn-play" type="button" aria-pressed="false">
-                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
-                <span>Putar animasi 2021&ndash;2025</span>
-              </button>
+          <div class="card" id="card-brosur">
+            <div class="card__head">
+              <h2>Fasilitas menurut brosur</h2>
+              <span class="tag">brosur Vazza</span>
             </div>
+            <div class="spots" id="spots"></div>
+            <ul class="spots__more" id="spots-more"></ul>
+            <button class="btn btn--ghost btn--block" type="button" id="btn-brosur">Lihat peta lokasi di brosur</button>
+            <p class="note" id="spots-note"></p>
+          </div>
 
-            <fieldset class="group">
-              <legend class="group__label">Lapisan</legend>
-              <label class="check"><input type="checkbox" id="ctl-grid" checked /> <span>Grid harga</span></label>
-              <label class="check"><input type="checkbox" id="ctl-listing" /> <span>Titik listing</span></label>
-              <label class="check"><input type="checkbox" id="ctl-model" checked /> <span>Lokasi model 3D</span></label>
-            </fieldset>
+          <div class="card">
+            <div class="card__head">
+              <h2>Terdekat per kategori</h2>
+              <span class="hint">jarak garis lurus</span>
+            </div>
+            <ul class="nearest" id="nearest"></ul>
+            <p class="note">Klik salah satu baris untuk menarik garis dari Vazza Living ke fasilitas tersebut.</p>
+          </div>
 
-            <fieldset class="group">
-              <legend class="group__label">Foto udara</legend>
-              <label class="check"><input type="checkbox" id="ctl-ortho" /> <span>Ortomosaik</span></label>
-              <label class="check"><input type="checkbox" id="ctl-dem" /> <span>DEM / elevasi</span></label>
-              <button class="btn btn--ghost btn--sm btn--block" id="btn-zoom-aoi" type="button">Perbesar ke area foto udara</button>
-            </fieldset>
+          <div class="card">
+            <div class="card__head">
+              <h2>Jumlah dalam radius <span id="bars-r">2 km</span></h2>
+            </div>
+            <ul class="bars" id="bars"></ul>
+          </div>
 
-            <details class="group group--more">
-              <summary class="group__label">Tampilan peta</summary>
-              <label class="sublabel" for="ctl-basemap">Peta dasar</label>
-              <select id="ctl-basemap">
-                <option value="light">Terang</option>
-                <option value="osm">OpenStreetMap</option>
-                <option value="sat">Citra satelit</option>
+          <div class="card">
+            <div class="card__head">
+              <h2>Semua fasilitas <span class="count" id="all-count"></span></h2>
+              <select id="all-sort" aria-label="Urutkan daftar">
+                <option value="dist">Terdekat dulu</option>
+                <option value="name">Nama A–Z</option>
               </select>
-              <label class="sublabel" for="ctl-opacity">Transparansi grid</label>
-              <input type="range" id="ctl-opacity" min="0.2" max="1" step="0.05" value="0.75" />
-            </details>
-          </aside>
-
-          <div class="map-stage">
-            <div class="map" id="map" role="region" aria-label="Peta harga properti"></div>
-            <div class="info" id="info" aria-live="polite">
-              <p class="info__empty">Ketuk atau arahkan kursor ke sel grid untuk melihat detail.</p>
             </div>
-            <div class="legend" id="legend" aria-label="Legenda"></div>
+            <ul class="alllist" id="all-list"></ul>
+            <button class="btn btn--ghost btn--block" type="button" id="btn-more">Tampilkan lebih banyak</button>
           </div>
-        </div>
 
-        <div class="howto">
-          <h3 class="subhead reveal">Cara membaca tiap lapisan peta</h3>
-          <div class="howto__grid">
-            <article class="howto__item reveal">
-              <span class="howto__swatch howto__swatch--grid" aria-hidden="true"></span>
-              <h4>Grid harga heksagon</h4>
-              <p data-k="peta.lapisan.grid.isi"></p>
-              <p class="howto__why" data-k="peta.lapisan.grid.catatan"></p>
-              <button class="btn btn--ghost btn--sm" type="button" data-peta="grid">Tampilkan di peta</button>
-            </article>
-            <article class="howto__item reveal">
-              <span class="howto__swatch howto__swatch--dots" aria-hidden="true"></span>
-              <h4>Titik listing</h4>
-              <p data-k="peta.lapisan.listing.isi"></p>
-              <button class="btn btn--ghost btn--sm" type="button" data-peta="listing">Tampilkan di peta</button>
-            </article>
-            <article class="howto__item reveal">
-              <span class="howto__swatch howto__swatch--ortho" aria-hidden="true"></span>
-              <h4>Ortomosaik</h4>
-              <p data-k="peta.lapisan.ortho.isi"></p>
-              <button class="btn btn--ghost btn--sm" type="button" data-peta="ortho">Tampilkan di peta</button>
-            </article>
-            <article class="howto__item reveal">
-              <span class="howto__swatch howto__swatch--dem" aria-hidden="true"></span>
-              <h4>DEM atau elevasi</h4>
-              <p data-k="peta.lapisan.dem.isi"></p>
-              <button class="btn btn--ghost btn--sm" type="button" data-peta="dem">Tampilkan di peta</button>
-            </article>
+          <div class="card card--method">
+            <div class="card__head"><h2>Cara membaca angka</h2></div>
+            <ul class="method">
+              <li><b>Radius</b> adalah lingkaran (buffer) dari titik pusat Vazza Living. Ukurannya bisa diatur lewat tombol di samping pilihan radius.</li>
+              <li><b>Jarak</b> diukur garis lurus memakai rumus haversine, jadi angka sebenarnya di jalan akan sedikit lebih panjang.</li>
+              <li><b>Fasilitas</b> dihitung masuk radius kalau titiknya berada di dalam lingkaran.</li>
+            </ul>
+            <button class="link" type="button" data-open-about>Selengkapnya tentang metode dan sumber data</button>
           </div>
-        </div>
-      </div>
-    </section>
+          <p class="source credit" id="credit-line"></p>
+          <p class="source" id="src-fasilitas">Rencana sumber: OpenStreetMap (© OpenStreetMap contributors) dan survei lapangan. Data di versi ini masih contoh.</p>
+        </section>
 
-    <!-- ============ MODEL 3D ============ -->
-    <section class="section section--dark" id="model3d">
-      <div class="container">
-        <header class="shead shead--light reveal">
-          <span class="shead__num" aria-hidden="true">03</span>
-          <div>
-            <p class="kicker">Fotogrametri &middot; Agisoft Metashape</p>
-            <h2>Model 3D rumah contoh</h2>
-            <p class="shead__lead">Seret untuk memutar, scroll atau cubit untuk memperbesar. Titik bernomor menandai bagian penting bangunan.</p>
+        <!-- ---------- TAB LINGKUNGAN ---------- -->
+        <section role="tabpanel" id="p-lingkungan" aria-labelledby="tab-lingkungan" hidden>
+          <div class="card">
+            <div class="card__head"><h2><span class="dot dot--teal"></span>Demografi</h2><span class="tag" id="demografi-tag">belum lengkap</span></div>
+            <dl class="kv" id="demografi">
+              <div><dt>Kota</dt><dd>Tangerang Selatan</dd></div>
+              <div><dt>Kecamatan</dt><dd>Pondok Aren</dd></div>
+              <div><dt>Kelurahan</dt><dd>Pondok Kacang Barat</dd></div>
+              <div><dt>Jumlah penduduk kelurahan</dt><dd class="muted">menunggu data BPS</dd></div>
+              <div><dt>Kepadatan</dt><dd class="muted">menunggu data BPS</dd></div>
+            </dl>
+            <p class="note" id="demografi-note">Wilayah administratif dari batas wilayah OpenStreetMap, perlu dicocokkan dengan data resmi. Angka penduduk diisi dari BPS Kota Tangerang Selatan, Kecamatan Pondok Aren Dalam Angka.</p>
           </div>
-        </header>
 
-        <div class="m3d">
-          <div class="m3d__stage">
-            <model-viewer id="mv"
-              camera-controls touch-action="pan-y" auto-rotate auto-rotate-delay="1500" rotation-per-second="18deg"
-              shadow-intensity="1" exposure="1" environment-image="neutral"
-              camera-orbit="35deg 70deg auto" ar ar-modes="webxr scene-viewer quick-look"
-              interaction-prompt="auto" loading="lazy" alt="Model 3D rumah contoh">
-              <div class="m3d__progress" slot="progress-bar"><span></span></div>
-              <button slot="ar-button" class="btn btn--sm m3d__ar">Lihat di ruangan (AR)</button>
-            </model-viewer>
-            <div class="m3d__toolbar" role="toolbar" aria-label="Kontrol model 3D">
-              <button class="tool" id="mv-rotate" type="button" aria-pressed="true" aria-label="Putar otomatis">
-                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 6V3L8 7l4 4V8a4 4 0 1 1-4 4H6a6 6 0 1 0 6-6Z"/></svg><span>Putar</span>
-              </button>
-              <button class="tool" id="mv-hotspot" type="button" aria-pressed="true" aria-label="Tampilkan label">
-                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg><span>Label</span>
-              </button>
-              <button class="tool" id="mv-reset" type="button" aria-label="Kembalikan sudut pandang">
-                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 5V1L7 6l5 5V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7Z"/></svg><span>Reset</span>
-              </button>
-              <label class="tool tool--range">
-                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0-5 2 3h-4l2-3Zm0 20-2-3h4l-2 3ZM2 12l3-2v4l-3-2Zm20 0-3 2v-4l3 2Z"/></svg>
-                <input type="range" id="mv-exposure" min="0.4" max="2" step="0.05" value="1" aria-label="Kecerahan" />
-              </label>
-              <button class="tool" id="mv-full" type="button" aria-label="Layar penuh">
-                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 4h6v2H6v4H4V4Zm10 0h6v6h-2V6h-4V4ZM4 14h2v4h4v2H4v-6Zm14 0h2v6h-6v-2h4v-4Z"/></svg><span>Penuh</span>
-              </button>
+          <div class="card">
+            <div class="card__head"><h2><span class="dot dot--red"></span>Kerawanan bencana</h2><span class="tag">contoh</span></div>
+            <ul class="risk">
+              <li><span>Bahaya banjir di titik Vazza</span><b class="lvl lvl--2">Rendah</b></li>
+              <li><span>Banjir dalam radius 2 km</span><b>3 area sedang–tinggi</b></li>
+              <li><span>Bahaya longsor</span><b class="lvl lvl--1">Tidak ada</b></li>
+            </ul>
+            <div class="scale" aria-label="Legenda kelas bahaya">
+              <span style="--c:#1a7f37">Sangat rendah</span><span style="--c:#5fb34a">Rendah</span><span style="--c:#f2b632">Sedang</span><span style="--c:#ea6a47">Tinggi</span><span style="--c:#b42318">Sangat tinggi</span>
             </div>
+            <button class="btn btn--ghost btn--sm" type="button" data-toggle-layer="banjir">Tampilkan bahaya banjir di peta</button>
+            <p class="note">Rencana sumber: inaRISK BNPB.</p>
           </div>
 
-          <aside class="m3d__side">
-            <div class="group">
-              <label class="group__label" for="mv-select">Pilih model</label>
-              <select id="mv-select"></select>
+          <div class="card" id="card-drone">
+            <div class="card__head"><h2><span class="dot dot--slate"></span>Foto udara drone</h2><span class="tag" id="drone-tag">belum ada data</span></div>
+            <p>Ortomosaik dan model elevasi (DEM) kawasan Vazza Living dari pemotretan drone, diolah dengan Agisoft Metashape lalu diekspor sebagai GeoTIFF.</p>
+            <div class="drone-status" id="drone-status" aria-live="polite"></div>
+            <div class="drone-actions">
+              <button class="btn btn--primary btn--sm" type="button" data-open-tiff>Buka GeoTIFF dari komputer</button>
+              <button class="btn btn--ghost btn--sm" type="button" id="btn-drone-show" hidden>Tampilkan di peta</button>
             </div>
-            <h3 id="mv-title" class="m3d__title">&ndash;</h3>
-            <p id="mv-desc" class="m3d__desc"></p>
-            <dl class="specs" id="mv-specs"></dl>
-            <button class="btn btn--block" id="mv-locate" type="button">
-              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg>
-              Lihat lokasi dan foto udara
-            </button>
-            <p class="m3d__note">Model, ortomosaik, dan DEM di halaman ini masih <strong>placeholder</strong> dan akan diganti hasil olahan Agisoft Metashape.</p>
-          </aside>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============ INSIGHT ============ -->
-    <section class="section" id="insight">
-      <div class="container">
-        <header class="shead reveal">
-          <span class="shead__num" aria-hidden="true">04</span>
-          <div>
-            <p class="kicker">Analisis</p>
-            <h2>Apa yang terbaca dari peta</h2>
-            <p class="shead__lead" data-k="analisis.lead"></p>
+            <input type="file" id="tiff-input" accept=".tif,.tiff,image/tiff" hidden />
+            <p class="note">Pratinjau dibaca langsung di browser dan tidak tersimpan. Supaya tampil untuk semua pengunjung, unggah file yang sama lewat menu Foto Udara di halaman admin. Sistem koordinat yang didukung: WGS 84 (EPSG:4326) dan WGS 84 / UTM 48S (EPSG:32748).</p>
           </div>
-        </header>
-        <p class="draft-note reveal" role="note"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25Zm17.7-10.2a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z"/></svg> Teks dan angka di bagian ini masih contoh, menunggu finalisasi.</p>
+        </section>
 
-        <h3 class="subhead subhead--num reveal"><span>A</span>Harga dan zona</h3>
-        <div class="prose prose--wide reveal" data-k-paras="analisis.zona.paragraf"></div>
-        <div class="grid-2">
-          <figure class="card reveal">
-            <figcaption class="card__title">Rata-rata harga per zona</figcaption>
-            <div class="chart-box"><canvas id="chart-zona" aria-label="Grafik batang rata-rata harga per zona" role="img"></canvas></div>
-          </figure>
-          <div class="card card--soft reveal">
-            <h3 class="card__title">Catatan cepat</h3>
-            <ul class="insights" id="insight-list"></ul>
-          </div>
-        </div>
-
-        <div class="subsec">
-          <h3 class="subhead subhead--num reveal"><span>B</span>Harga dan akses transportasi</h3>
-          <div class="article article--flip reveal">
-            <div class="prose">
-              <div data-k-paras="analisis.akses.paragraf"></div>
-              <button class="btn btn--ghost btn--sm" type="button" data-peta="listing">Lihat sebaran titik listing</button>
+        <!-- ---------- TAB PROYEK ---------- -->
+        <section role="tabpanel" id="p-proyek" aria-labelledby="tab-proyek" hidden>
+          <div class="hero card">
+            <div class="hero__img">
+              <svg viewBox="0 0 320 150" aria-hidden="true">
+                <rect width="320" height="150" fill="url(#sky)"/>
+                <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d5f5ef"/><stop offset="1" stop-color="#f6f9f9"/></linearGradient></defs>
+                <rect x="0" y="128" width="320" height="22" fill="#cfe3dc"/>
+                <g transform="translate(70 30)"><path d="M0 50 60 8l60 42v48H0Z" fill="#fff" stroke="#0f766e" stroke-width="2"/><path d="M-8 54 60 4l68 50" fill="none" stroke="#0f1f2a" stroke-width="5" stroke-linejoin="round"/><rect x="16" y="62" width="26" height="36" fill="#0f766e"/><rect x="58" y="60" width="44" height="20" fill="#a7e9de"/><rect x="58" y="60" width="44" height="20" fill="none" stroke="#0f766e" stroke-width="2"/></g>
+                <g transform="translate(190 48)"><path d="M0 34 36 8l36 26v46H0Z" fill="#fff" stroke="#0f766e" stroke-width="2"/><rect x="12" y="46" width="18" height="34" fill="#0f766e" opacity=".85"/><rect x="38" y="44" width="22" height="16" fill="#a7e9de"/></g>
+                <circle cx="40" cy="112" r="16" fill="#5fb34a" opacity=".6"/><circle cx="290" cy="110" r="18" fill="#5fb34a" opacity=".6"/>
+              </svg>
+              <img class="hero__photo" id="hero-photo" alt="Foto proyek Vazza Living" onerror="this.remove()" />
+              <span class="hero__caption" id="hero-caption"></span>
             </div>
-            <figure class="card compare">
-              <figcaption class="card__title"><span data-k="analisis.akses.grafik_judul"></span> <span class="tag-contoh">contoh</span></figcaption>
-              <ul class="compare__list" data-k-list="analisis.akses.baris"></ul>
-              <p class="compare__note" data-k="analisis.akses.catatan"></p>
-            </figure>
-          </div>
-        </div>
-
-        <div class="subsec">
-          <h3 class="subhead subhead--num reveal"><span>C</span>Harga dan kondisi permukaan lahan</h3>
-          <div class="article reveal">
-            <div class="prose">
-              <div data-k-paras="analisis.lahan.paragraf"></div>
-              <div class="btn-row">
-                <button class="btn btn--ghost btn--sm" type="button" data-peta="dem">Tampilkan DEM</button>
-                <button class="btn btn--ghost btn--sm" type="button" data-peta="ortho">Tampilkan ortomosaik</button>
+            <div class="hero__body">
+              <h2 class="serif" id="hero-title">Vazza Living at Graha Raya</h2>
+              <p class="muted" id="hero-desc"></p>
+              <div class="hero__cta">
+                <a class="btn btn--primary" href="3d.html">Buka rumah contoh 3D</a>
+                <button class="btn btn--ghost" type="button" data-goto-tab="fasilitas">Lihat analisis fasilitas</button>
               </div>
             </div>
-            <figure class="card compare">
-              <figcaption class="card__title"><span data-k="analisis.lahan.ringkasan_judul"></span> <span class="tag-contoh">contoh</span></figcaption>
-              <dl class="facts" data-k-list="analisis.lahan.ringkasan"></dl>
-            </figure>
           </div>
-        </div>
-      </div>
-    </section>
 
-    <!-- ============ TREN ============ -->
-    <section class="section section--alt" id="tren">
-      <div class="container">
-        <header class="shead reveal">
-          <span class="shead__num" aria-hidden="true">05</span>
-          <div>
-            <p class="kicker">Tren harga</p>
-            <h2>Pergerakan harga 2021&ndash;2025</h2>
-            <p class="shead__lead">Rata-rata harga per m&sup2; untuk tiap jenis properti di seluruh area studi.</p>
+          <div class="card" id="card-units">
+            <div class="card__head"><h2>Tipe unit</h2><span class="tag" id="units-tag"></span></div>
+            <div class="units" id="units"></div>
+            <p class="note" id="units-note"></p>
           </div>
-        </header>
-        <figure class="card reveal">
-          <div class="chart-box chart-box--wide"><canvas id="chart-tren" aria-label="Grafik garis tren harga per jenis properti" role="img"></canvas></div>
-        </figure>
+        </section>
       </div>
-    </section>
-
-    <!-- ============ TABEL DATA ============ -->
-    <section class="section" id="data">
-      <div class="container">
-        <header class="shead reveal">
-          <span class="shead__num" aria-hidden="true">06</span>
-          <div>
-            <p class="kicker">Data listing</p>
-            <h2>Semua titik data</h2>
-            <p class="shead__lead">Klik baris untuk melihat lokasinya di peta, klik judul kolom untuk mengurutkan.</p>
-          </div>
-        </header>
-        <div class="card card--flush">
-          <div class="toolbar">
-            <div class="search">
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.3 12.9l5.4 5.4-1.4 1.4-5.4-5.4A8 8 0 1 1 10 2Zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z"/></svg>
-              <input type="search" id="tbl-search" placeholder="Cari nama, zona, atau ID" aria-label="Cari listing" />
-            </div>
-            <select id="tbl-tipe" aria-label="Filter jenis">
-              <option value="">Semua jenis</option>
-              <option value="rumah">Rumah</option>
-              <option value="ruko">Ruko</option>
-              <option value="kavling">Kavling</option>
-            </select>
-            <select id="tbl-zona" aria-label="Filter zona">
-              <option value="">Semua zona</option>
-            </select>
-            <button class="btn btn--ghost btn--sm" id="btn-csv" type="button">
-              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M11 3h2v9.2l3.3-3.3 1.4 1.4L12 16l-5.7-5.7 1.4-1.4 3.3 3.3V3ZM4 19h16v2H4v-2Z"/></svg>
-              Unduh CSV
-            </button>
-          </div>
-          <div class="table-scroll">
-            <table class="table" id="tbl">
-              <thead>
-                <tr>
-                  <th data-key="id" scope="col">ID</th>
-                  <th data-key="nama" scope="col">Nama</th>
-                  <th data-key="tipe" scope="col">Jenis</th>
-                  <th data-key="zona" scope="col" class="hide-sm">Zona</th>
-                  <th data-key="tahun" scope="col" class="num hide-sm">Tahun</th>
-                  <th data-key="luas_tanah" scope="col" class="num hide-sm">LT (m&sup2;)</th>
-                  <th data-key="harga_m2" scope="col" class="num">Harga / m&sup2;</th>
-                  <th data-key="harga_total" scope="col" class="num hide-sm">Harga total</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
-          </div>
-          <div class="pager">
-            <span class="muted small" id="tbl-info"></span>
-            <div class="pager__btns">
-              <button class="btn btn--ghost btn--sm" id="pg-prev" type="button">Sebelumnya</button>
-              <button class="btn btn--ghost btn--sm" id="pg-next" type="button">Berikutnya</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============ METODOLOGI ============ -->
-    <section class="section section--alt" id="metodologi">
-      <div class="container">
-        <header class="shead reveal">
-          <span class="shead__num" aria-hidden="true">07</span>
-          <div>
-            <p class="kicker">Metodologi</p>
-            <h2>Dari data mentah ke peta</h2>
-          </div>
-        </header>
-        <div class="method">
-          <ol class="steps reveal">
-            <li><strong>Pengumpulan data.</strong> Harga dihimpun dari listing properti dan data internal. Tiap data mencatat koordinat, jenis, luas tanah, dan harga.</li>
-            <li><strong>Pembersihan.</strong> Listing ganda, harga tidak wajar (outlier), dan titik tanpa koordinat disaring lebih dulu.</li>
-            <li><strong>Normalisasi.</strong> Harga diubah menjadi harga per m&sup2; luas tanah supaya properti beda ukuran bisa dibandingkan.</li>
-            <li><strong>Agregasi spasial.</strong> Titik dikelompokkan ke grid heksagon berukuran seragam, lalu dihitung rata-ratanya per sel.</li>
-            <li><strong>Foto udara dan model 3D.</strong> Foto drone diolah di Agisoft Metashape menjadi ortomosaik, DEM, dan model 3D bangunan.</li>
-            <li><strong>Klasifikasi warna.</strong> Nilai dibagi ke 6 kelas dengan metode kuantil agar sebaran warna seimbang.</li>
-          </ol>
-          <aside class="card card--soft method__limit reveal">
-            <h3 class="card__title">Batasan</h3>
-            <ul class="bullets">
-              <li>Harga penawaran di listing belum tentu sama dengan harga transaksi.</li>
-              <li>Pada prototipe ini seluruh data adalah data contoh.</li>
-              <li>Batas area studi bersifat perkiraan dan grid tidak mengikuti batas administrasi.</li>
-            </ul>
-          </aside>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============ PENUTUP ============ -->
-    <section class="section" id="penutup">
-      <div class="container">
-        <header class="shead reveal">
-          <span class="shead__num" aria-hidden="true">08</span>
-          <div>
-            <p class="kicker">Penutup</p>
-            <h2>Ringkasan dan langkah berikutnya</h2>
-          </div>
-        </header>
-        <div class="article reveal">
-          <div class="prose">
-            <p class="draft-note" role="note"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25Zm17.7-10.2a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z"/></svg> Teks dan angka di bagian ini masih contoh, menunggu finalisasi.</p>
-            <div data-k-paras="penutup.paragraf"></div>
-          </div>
-          <aside class="card card--soft refs">
-            <h3 class="card__title">Referensi</h3>
-            <ol class="refs__list" data-k-list="penutup.referensi"></ol>
-          </aside>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============ TENTANG PEMBUAT ============ -->
-    <section class="section" id="tentang">
-      <div class="container">
-        <header class="shead reveal">
-          <span class="shead__num" aria-hidden="true">09</span>
-          <div>
-            <p class="kicker">Tentang pembuat</p>
-            <h2>Disusun sebagai luaran magang</h2>
-          </div>
-        </header>
-        <div class="about reveal">
-          <div class="about__profile">
-            <div class="about__photo">
-              <img data-foto alt="Foto pembuat" width="88" height="88" />
-              <span class="avatar avatar--lg" data-avatar aria-hidden="true">Z</span>
-            </div>
-            <div>
-              <h3 class="about__name" data-id="nama">Zahra</h3>
-              <p class="about__sub"><span data-id="prodi"></span> <span data-id="fakultas"></span></p>
-              <p class="about__email" data-id="email_link"></p>
-            </div>
-            <img class="about__logo" data-logo-kampus alt="Logo Universitas Pendidikan Indonesia" width="72" height="72" />
-            <span class="campus__fallback campus__fallback--lg" aria-hidden="true">UPI</span>
-          </div>
-          <dl class="about__list">
-            <div><dt>NIM</dt><dd data-id="nim"></dd></div>
-            <div><dt>Universitas</dt><dd data-id="universitas"></dd></div>
-            <div><dt>Tempat magang</dt><dd data-id="tempat_magang"></dd></div>
-            <div><dt>Divisi</dt><dd data-id="divisi_magang"></dd></div>
-            <div><dt>Periode magang</dt><dd data-id="periode_magang"></dd></div>
-            <div><dt>Dosen pembimbing</dt><dd data-id="pembimbing_akademik"></dd></div>
-            <div><dt>Pembimbing lapangan</dt><dd data-id="pembimbing_lapangan"></dd></div>
-          </dl>
-        </div>
-      </div>
-    </section>
+    </aside>
   </main>
 
-  <footer class="footer">
-    <div class="container footer__grid">
-      <div class="footer__id">
-        <img class="footer__logo" data-logo-kampus alt="Logo Universitas Pendidikan Indonesia" width="44" height="44" />
-        <span class="campus__fallback" aria-hidden="true">UPI</span>
-        <div>
-          <p class="footer__name" data-id="nama">Zahra</p>
-          <p data-id="nim_prodi"></p>
-          <p data-id="universitas"></p>
-        </div>
+  <!-- dialog tentang & metode -->
+  <dialog class="dlg dlg--wide" id="dlg-about" aria-labelledby="about-title">
+    <form method="dialog">
+      <div class="dlg__head"><h2 id="about-title">Tentang WebGIS ini</h2><button class="iconbtn" value="close" aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4 6.4 5Z"/></svg></button></div>
+      <div class="about">
+        <section>
+          <h3>Tujuan</h3>
+          <p id="about-tujuan"></p>
+        </section>
+        <section>
+          <h3>Metode</h3>
+          <ol>
+            <li>Titik pusat diletakkan di cluster Vazza Living.</li>
+            <li>Dibuat beberapa cincin radius (buffer) yang ukurannya bisa diatur pengguna, bawaannya 500 m, 1 km, 2 km, dan 5 km.</li>
+            <li>Jarak tiap fasilitas ke titik pusat dihitung garis lurus dengan rumus haversine (jari-jari bumi 6.371 km).</li>
+            <li>Fasilitas dikelompokkan ke dalam <span id="about-ncat"></span> kategori, lalu dicari yang terdekat dan dihitung jumlahnya di tiap radius.</li>
+          </ol>
+        </section>
+        <section>
+          <h3>Sumber data</h3>
+          <dl class="kv">
+            <div><dt>Fasilitas publik</dt><dd id="about-src-fasilitas">OpenStreetMap dan survei lapangan (rencana)</dd></div>
+            <div><dt>Demografi</dt><dd>BPS Kota Tangerang Selatan</dd></div>
+            <div><dt>Bahaya banjir</dt><dd>inaRISK BNPB</dd></div>
+            <div><dt>Foto, denah, brosur</dt><dd>PT Jaya Real Property</dd></div>
+            <div><dt>Model 3D dan foto udara</dt><dd>Pemotretan drone, diolah dengan Agisoft Metashape</dd></div>
+            <div><dt>Peta dasar</dt><dd>OpenStreetMap, CARTO, Esri (citra Maxar dan Earthstar Geographics)</dd></div>
+          </dl>
+        </section>
+        <section>
+          <h3>Batasan</h3>
+          <p id="about-batas"></p>
+        </section>
+        <section>
+          <h3>Pembuat</h3>
+          <div class="maker" id="maker"></div>
+        </section>
       </div>
-      <nav class="footer__nav" aria-label="Navigasi bawah">
-        <a href="#latar">Latar</a>
-        <a href="#peta">Peta</a>
-        <a href="#insight">Analisis</a>
-        <a href="#model3d">Model 3D</a>
-        <a href="#data">Data</a>
-        <a href="#metodologi">Metodologi</a>
-        <a href="vazza/">WebGIS Vazza</a>
-        <a href="admin/" rel="nofollow" id="footer-admin" hidden>Admin</a>
-      </nav>
-      <p class="footer__credit">
-        &copy; 2026 Luaran magang di <span data-id="tempat_magang"></span>.<br />
-        Peta dasar &copy; kontributor OpenStreetMap, CARTO, Esri.
-      </p>
-    </div>
-  </footer>
+    </form>
+  </dialog>
+
+  <!-- dialog detail tipe unit -->
+  <dialog class="dlg dlg--wide" id="dlg-unit" aria-labelledby="unit-title">
+    <form method="dialog">
+      <div class="dlg__head"><h2 id="unit-title"></h2><button class="iconbtn" value="close" aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4 6.4 5Z"/></svg></button></div>
+      <div id="unit-body"></div>
+    </form>
+  </dialog>
+
+  <!-- dialog brosur lokasi -->
+  <dialog class="dlg dlg--wide" id="dlg-brosur" aria-labelledby="brosur-title">
+    <form method="dialog">
+      <div class="dlg__head"><h2 id="brosur-title">Lokasi dan fasilitas</h2><button class="iconbtn" value="close" aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4 6.4 5Z"/></svg></button></div>
+      <img class="brosur-img" id="brosur-img" alt="Peta lokasi Vazza dan fasilitas sekitarnya dari brosur pemasaran" loading="lazy" />
+      <p class="note">Sumber: brosur pemasaran Vazza Living. Peta brosur bersifat skematis, bukan skala.</p>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="vendor/leaflet/leaflet.js"></script>
-  <script src="vendor/chartjs/chart.umd.js"></script>
-  <script src="vendor/model-viewer/model-viewer-umd.min.js"></script>
-  <script src="js/config.js"></script>
-  <script src="js/api.js"></script>
-  <script src="js/identity.js"></script>
-  <script src="js/konten.js"></script>
-  <script src="js/app.js"></script>
+  <script src="vendor/geotiff/geotiff.min.js"></script>
+  <script src="js/foto-udara.js"></script>
+  <script src="js/fasilitas-osm.js"></script>
+  <script src="js/vazza-data.js"></script>
+  <script src="js/vazza-server.js"></script>
+  <script src="js/vazza.js"></script>
 </body>
 </html>

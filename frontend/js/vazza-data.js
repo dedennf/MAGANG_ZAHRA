@@ -2,7 +2,8 @@
  * DATA CONTOH untuk prototipe UI. Bukan data resmi.
  * - Titik pusat Vazza Living: -6.257708, 106.684198.
  * - Nama dan posisi fasilitas dibuat acak (generator berbenih, hasil selalu sama).
- * - Tipe Pearl dari brosur resmi. Tipe lain dari listing publik, perlu verifikasi PT Jaya Real Property.
+ * - KONTEN dan PEMBUAT di bawah hanya cadangan. Isi sebenarnya diatur lewat admin (menu Konten WebGIS
+ *   dan Identitas pembuat) lalu dibaca dari /api/vazza oleh vazza-server.js.
  * - Semua jarak dihitung garis lurus (haversine) dari CENTER.
  */
 (function () {
@@ -80,48 +81,57 @@
     { kelas: 5, label: 'Sangat tinggi', poly: blob(offset(CENTER, -1700, 1150), 200, 160) },
   ];
 
-  // Pearl: dari brosur resmi (denah 5 x 12, LT 60, LB 69, carport 1, KM 2, KT 2). Tipe lain: listing publik, perlu verifikasi.
-  const UNITS = [
-    { nama: 'Pearl', lt: 60, lb: 69, kt: 2, km: 2, carport: 1, dimensi: '5 x 12', lantai: 2, unggulan: true,
-      denah: 'assets/pearl-denah.png', foto: 'assets/pearl-fasad.webp',
-      ruang: ['Lantai 1: carport, ruang tamu, ruang makan, dapur, kamar mandi, taman belakang', 'Lantai 2: 2 kamar tidur, kamar mandi, area terbuka di atas carport'] },
-    { nama: 'Ruby', lt: 72, lb: 83, kt: 3, km: 2 },
-    { nama: 'Jewell', lt: 85, lb: 112, kt: 3, km: 3 },
-    { nama: 'Sapphire', lt: 90, lb: 112, kt: 3, km: 3 },
-  ];
-
-  // Akses unggulan menurut brosur lokasi resmi Vazza. Koordinat sengaja belum diisi:
-  // titik di peta dipasang setelah posisinya dicek di lapangan atau dari data OSM.
-  const BROSUR = {
-    gambar: 'assets/brosur-lokasi.webp',
-    foto: [
-      { nama: 'Shuttle Bus Graha Raya', kategori: 'transportasi', foto: 'assets/fasilitas/shuttle-graha-raya.webp' },
-      { nama: 'Tol Simpang Susun Parigi', kategori: 'transportasi', foto: 'assets/fasilitas/tol-simpang-susun-parigi.webp' },
-      { nama: 'RS Pondok Indah Bintaro', kategori: 'kesehatan', foto: 'assets/fasilitas/rs-pondok-indah-bintaro.webp' },
-      { nama: 'Universitas Pembangunan Jaya', kategori: 'pendidikan', foto: 'assets/fasilitas/univ-pembangunan-jaya.webp' },
-      { nama: 'Bintaro Jaya Xchange Mall', kategori: 'belanja', foto: 'assets/fasilitas/bintaro-xchange.webp' },
-      { nama: 'Driving Range Bintaro', kategori: 'ruang', foto: 'assets/fasilitas/driving-range-bintaro.webp' },
+  // Cadangan konten bila server tidak bisa diakses. Bentuknya sama dengan DEFAULT_KONTEN di backend/src/konten.js.
+  // Pearl dari brosur resmi (denah 5 x 12, LT 60, LB 69). Tipe lain dari listing publik, perlu verifikasi.
+  const KONTEN = {
+    judul: 'WebGIS Vazza Living',
+    subjudul: 'Aksesibilitas fasilitas publik · Graha Raya',
+    logo: 'assets/logo-jrp.png',
+    proyek: {
+      judul: 'Vazza Living at Graha Raya',
+      deskripsi: 'Cluster rumah dua lantai di kawasan Graha Raya, Pondok Aren, Tangerang Selatan, dikelola PT Jaya Real Property. Titik ini menjadi pusat analisis radius di peta.',
+      foto: 'assets/pearl-fasad.webp',
+      keterangan_foto: 'Simulasi fasad · tipe Pearl',
+    },
+    unit_label: 'perlu verifikasi JRP',
+    unit_catatan: 'Spesifikasi Pearl dari brosur resmi, tipe lain dari listing publik. Harga tidak ditampilkan karena di luar cakupan analisis.',
+    unit: [
+      { nama: 'Pearl', lt: 60, lb: 69, kt: 2, km: 2, carport: 1, lantai: 2, dimensi: '5 x 12', denah: 'assets/pearl-denah.png',
+        ruang: ['Lantai 1: carport, ruang tamu, ruang makan, dapur, kamar mandi, taman belakang', 'Lantai 2: 2 kamar tidur, kamar mandi, area terbuka di atas carport'] },
+      { nama: 'Ruby', lt: 72, lb: 83, kt: 3, km: 2 },
+      { nama: 'Jewell', lt: 85, lb: 112, kt: 3, km: 3 },
+      { nama: 'Sapphire', lt: 90, lb: 112, kt: 3, km: 3 },
     ],
-    lainnya: [
-      { nama: 'Pintu Exit Tol Parigi Bintaro', kategori: 'transportasi' },
-      { nama: 'Tol Serpong–Kunciran', kategori: 'transportasi' },
-      { nama: 'RS Insan Permata', kategori: 'kesehatan' },
-      { nama: 'Transmart Graha Raya', kategori: 'belanja' },
-      { nama: 'Masjid Bani Umar', kategori: 'ibadah' },
-      { nama: 'Burger King, McDonald\'s, Starbucks', kategori: 'belanja' },
-    ],
+    brosur: {
+      gambar: 'assets/brosur-lokasi.webp',
+      catatan: 'Foto dan peta dari materi pemasaran PT Jaya Real Property. Titik koordinatnya masuk ke peta setelah diverifikasi.',
+      tempat: [
+        { nama: 'Shuttle Bus Graha Raya', kategori: 'transportasi', foto: 'assets/fasilitas/shuttle-graha-raya.webp' },
+        { nama: 'Tol Simpang Susun Parigi', kategori: 'transportasi', foto: 'assets/fasilitas/tol-simpang-susun-parigi.webp' },
+        { nama: 'RS Pondok Indah Bintaro', kategori: 'kesehatan', foto: 'assets/fasilitas/rs-pondok-indah-bintaro.webp' },
+        { nama: 'Universitas Pembangunan Jaya', kategori: 'pendidikan', foto: 'assets/fasilitas/univ-pembangunan-jaya.webp' },
+        { nama: 'Bintaro Jaya Xchange Mall', kategori: 'belanja', foto: 'assets/fasilitas/bintaro-xchange.webp' },
+        { nama: 'Driving Range Bintaro', kategori: 'ruang', foto: 'assets/fasilitas/driving-range-bintaro.webp' },
+        { nama: 'Pintu Exit Tol Parigi Bintaro', kategori: 'transportasi' },
+        { nama: 'Tol Serpong–Kunciran', kategori: 'transportasi' },
+        { nama: 'RS Insan Permata', kategori: 'kesehatan' },
+        { nama: 'Transmart Graha Raya', kategori: 'belanja' },
+        { nama: 'Masjid Bani Umar', kategori: 'ibadah' },
+        { nama: 'Burger King, McDonald\'s, Starbucks', kategori: 'belanja' },
+      ],
+    },
+    tentang: {
+      tujuan: 'Memetakan seberapa dekat fasilitas publik dari Vazza Living at Graha Raya, sehingga keterjangkauan lokasi bisa dibaca dengan angka dan peta, bukan sekadar klaim.',
+      batasan: 'Jarak garis lurus selalu lebih pendek dari jarak tempuh di jalan. Fasilitas berasal dari OpenStreetMap dan survei lapangan, sehingga tempat yang belum dipetakan bisa saja tidak muncul.',
+    },
   };
 
-  // Identitas pembuat, tampil di dialog "Tentang & metode" dan di bawah panel.
-  // Lengkapi nama lengkap, NIM, dan pembimbing sesuai laporan magang.
-  const PEMBUAT = {
-    nama: 'Zahra',
-    peran: 'Mahasiswa magang',
-    kampus: 'Universitas Pendidikan Indonesia',
-    tempat: 'PT Jaya Real Property',
-    pembimbing: '',
-    tahun: 2026,
-  };
+  // Cadangan identitas pembuat. Yang tampil diambil dari menu Identitas pembuat di admin.
+  const PEMBUAT = { nama: 'Zahra', kampus: 'Universitas Pendidikan Indonesia', tempat: 'PT Jaya Real Property' };
+
+  /** Kalimat kredit di bawah panel, dipakai halaman peta dan halaman 3D. */
+  const escH = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const kredit = (P) => `Dibuat oleh <b>${escH(P.nama || 'mahasiswa magang')}</b>${P.kampus ? ` (${escH(P.kampus)})` : ''} sebagai output magang${P.tempat ? ` di ${escH(P.tempat)}` : ''}${P.periode ? `, ${escH(P.periode)}` : `, ${new Date().getFullYear()}`}.`;
 
   const HOTSPOTS = [
     { posisi: '0m 7.2m -1.5m', normal: '0m 1m 0m', label: 'Atap pelana' },
@@ -134,5 +144,5 @@
   const OSM = window.VAZZA_OSM && Array.isArray(window.VAZZA_OSM.fasilitas) && window.VAZZA_OSM.fasilitas.length ? window.VAZZA_OSM : null;
   if (OSM) RING_LIMIT.max = Math.min(RING_LIMIT.max, OSM.meta.radius_m || RING_LIMIT.max);
 
-  window.VAZZA = { CENTER, CATEGORIES, RINGS, RING_LIMIT, FACILITIES: OSM ? OSM.fasilitas : FACILITIES, SUMBER_FASILITAS: OSM ? OSM.meta : null, FLOOD, UNITS, BROSUR, PEMBUAT, HOTSPOTS, DEFAULT_RING: 2000 };
+  window.VAZZA = { CENTER, CATEGORIES, RINGS, RING_LIMIT, FACILITIES: OSM ? OSM.fasilitas : FACILITIES, SUMBER_FASILITAS: OSM ? OSM.meta : null, FLOOD, KONTEN, PEMBUAT, kredit, HOTSPOTS, DEFAULT_RING: 2000 };
 })();

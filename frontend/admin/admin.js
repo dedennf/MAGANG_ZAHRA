@@ -1,5 +1,5 @@
 /* =========================================================
-   GeoProperti – panel admin
+   WebGIS Vazza Living: panel admin
    ========================================================= */
 (function () {
   'use strict';
@@ -7,12 +7,9 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const TIPE = { rumah: 'Rumah', ruko: 'Ruko', kavling: 'Kavling' };
-  const CENTER = [-6.274, 106.72];
+  const CENTER = [-6.257708, 106.684198]; // Vazza Living
   /** URL data disimpan relatif ke akar web, halaman admin ada di /admin/ */
   const abs = (u) => (!u ? '' : /^(https?:)?\/\//.test(u) || u.startsWith('/') ? u : '/' + u);
-  const fmtRp = (v) => v == null ? '-' : 'Rp ' + Math.round(v).toLocaleString('id-ID');
-  const fmtJt = (v) => v == null ? '-' : 'Rp ' + (v / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt';
 
   // ---------------- API ----------------
   async function api(method, url, body) {
@@ -99,7 +96,7 @@
     $('#view-login').hidden = true; $('#view-app').hidden = false;
     $('#akun-user').textContent = user;
     await loadIdentity();
-    openTab(location.hash.slice(1) || 'identitas');
+    openTab(location.hash.slice(1) || 'vazza');
   }
 
   $('#form-login').addEventListener('submit', async (e) => {
@@ -122,7 +119,7 @@
   // =======================================================
   const loaders = {};
   function openTab(name) {
-    if (!$(`[data-panel="${name}"]`)) name = 'identitas';
+    if (!$(`[data-panel="${name}"]`)) name = 'vazza';
     $$('.side__nav button').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === name));
     $$('.tab').forEach((t) => { t.hidden = t.dataset.panel !== name; });
     history.replaceState(null, '', '#' + name);
@@ -176,140 +173,6 @@
   }));
 
   // =======================================================
-  // LISTING
-  // =======================================================
-  const ls = { all: [], q: '', tipe: '', page: 0, size: 15, editing: null };
-
-  async function loadListings() {
-    ls.all = (await api('GET', '/listings')).data;
-    $('#zona-list').innerHTML = [...new Set(ls.all.map((d) => d.zona).filter(Boolean))].sort().map((z) => `<option value="${esc(z)}">`).join('');
-    renderListings();
-  }
-  loaders.listing = () => loadListings().catch(fail());
-
-  function renderListings() {
-    const q = ls.q.toLowerCase();
-    const rows = ls.all.filter((d) => (!ls.tipe || d.tipe === ls.tipe) && (!q || `${d.id} ${d.nama} ${d.zona}`.toLowerCase().includes(q)));
-    const pages = Math.max(1, Math.ceil(rows.length / ls.size));
-    ls.page = Math.min(ls.page, pages - 1);
-    const slice = rows.slice(ls.page * ls.size, (ls.page + 1) * ls.size);
-    $('#ls-body').innerHTML = slice.map((d) => `
-      <tr>
-        <td>${esc(d.id)}</td><td>${esc(d.nama)}</td>
-        <td><span class="badge badge--${esc(d.tipe)}">${TIPE[d.tipe] || esc(d.tipe)}</span></td>
-        <td>${esc(d.zona || '-')}</td><td class="num">${d.tahun}</td>
-        <td class="num">${Number(d.luas_tanah).toLocaleString('id-ID')}</td>
-        <td class="num">${fmtJt(d.harga_m2)}</td><td class="num">${fmtRp(d.harga_total)}</td>
-        <td><button class="icon-btn" data-edit="${esc(d.id)}">Ubah</button> <button class="icon-btn icon-btn--danger" data-del="${esc(d.id)}">Hapus</button></td>
-      </tr>`).join('') || '<tr><td colspan="9" class="muted">Belum ada data.</td></tr>';
-    $('#listing-count').textContent = `${ls.all.length} listing tersimpan`;
-    $('#ls-info').textContent = `${rows.length ? ls.page * ls.size + 1 : 0}–${ls.page * ls.size + slice.length} dari ${rows.length}`;
-    $('#ls-prev').disabled = ls.page === 0; $('#ls-next').disabled = ls.page >= pages - 1;
-  }
-  let deb;
-  $('#ls-search').addEventListener('input', (e) => { clearTimeout(deb); deb = setTimeout(() => { ls.q = e.target.value; ls.page = 0; renderListings(); }, 150); });
-  $('#ls-tipe').addEventListener('change', (e) => { ls.tipe = e.target.value; ls.page = 0; renderListings(); });
-  $('#ls-prev').addEventListener('click', () => { ls.page--; renderListings(); });
-  $('#ls-next').addEventListener('click', () => { ls.page++; renderListings(); });
-
-  // dialog tambah/ubah
-  const dlgL = $('#dlg-listing'), formL = $('#form-listing');
-  let pickerL;
-  function openListing(d) {
-    ls.editing = d ? d.id : null;
-    formL.reset();
-    $('#listing-error').textContent = '';
-    $('#listing-form-title').textContent = d ? `Ubah ${d.id}` : 'Tambah listing';
-    formL.id.disabled = !!d;
-    if (d) Object.entries(d).forEach(([k, v]) => { if (formL[k]) formL[k].value = v ?? ''; });
-    else formL.tahun.value = new Date().getFullYear();
-    dlgL.showModal();
-    if (!pickerL) {
-      pickerL = makePicker($('#listing-picker'), (lat, lng) => { formL.lat.value = r6(lat); formL.lng.value = r6(lng); });
-      bindLatLng(formL, pickerL);
-    }
-    pickerL.refresh();
-    setTimeout(() => pickerL.set(parseFloat(formL.lat.value), parseFloat(formL.lng.value)), 80);
-  }
-  $('#btn-add-listing').addEventListener('click', () => openListing(null));
-  $('#ls-body').addEventListener('click', async (e) => {
-    const ed = e.target.closest('[data-edit]'), del = e.target.closest('[data-del]');
-    if (ed) openListing(ls.all.find((d) => d.id === ed.dataset.edit));
-    if (del && confirm(`Hapus listing ${del.dataset.del}?`)) {
-      try { await api('DELETE', `/listings/${encodeURIComponent(del.dataset.del)}`); toast('Listing dihapus.'); loadListings(); } catch (err) { fail()(err); }
-    }
-  });
-  formL.addEventListener('submit', async (e) => {
-    if (e.submitter?.value !== 'save') return;
-    e.preventDefault();
-    const body = Object.fromEntries(new FormData(formL));
-    try {
-      if (ls.editing) await api('PUT', `/listings/${encodeURIComponent(ls.editing)}`, body);
-      else await api('POST', '/listings', body);
-      dlgL.close(); toast('Listing disimpan.'); loadListings();
-    } catch (err) { $('#listing-error').textContent = err.message; }
-  });
-
-  // import CSV
-  const dlgI = $('#dlg-import'), formI = $('#form-import');
-  $('#btn-import').addEventListener('click', () => { formI.reset(); $('#import-error').textContent = ''; dlgI.showModal(); });
-  $('#dl-template').addEventListener('click', (e) => {
-    e.preventDefault();
-    const csv = 'id,nama,tipe,tahun,zona,lat,lng,luas_tanah,luas_bangunan,harga_m2,harga_total\nLS-001,Contoh rumah,rumah,2025,Pusat,-6.2725,106.7215,120,150,,2400000000\n';
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = 'template-listing.csv'; a.click();
-  });
-  formI.addEventListener('submit', async (e) => {
-    if (e.submitter?.value !== 'go') return;
-    e.preventDefault();
-    const mode = formI.mode.value;
-    const file = formI.file.files[0];
-    if (!file) { $('#import-error').textContent = 'Pilih file CSV dulu.'; return; }
-    if (mode === 'replace' && !confirm('Semua listing lama akan dihapus dan diganti isi file ini. Lanjutkan?')) return;
-    try {
-      const t = await uploadFile(file, 'csv');
-      const r = await api('POST', '/listings/import', { path: t.path, mode });
-      dlgI.close(); toast(`${r.jumlah} baris berhasil diimport.`); loadListings();
-    } catch (err) { $('#import-error').textContent = err.message; }
-  });
-
-  // =======================================================
-  // GRID
-  // =======================================================
-  let gridUrl;
-  async function loadGrid() {
-    const g = await fetch('/api/grid', { cache: 'no-store' }).then((r) => r.json());
-    const th = g.meta?.tahun || [];
-    $('#grid-stats').innerHTML = `
-      <dt>Jumlah sel</dt><dd>${g.features.length}</dd>
-      <dt>Tahun</dt><dd>${th.length ? `${th[0]}–${th.at(-1)} (${th.length} tahun)` : '-'}</dd>
-      <dt>Jenis</dt><dd>${(g.meta?.tipe || []).map((t) => TIPE[t] || t).join(', ')}</dd>
-      <dt>Diperbarui</dt><dd>${esc(g.meta?.diperbarui || g.meta?.dibuat || '-')}</dd>
-      <dt>Sumber</dt><dd>${esc(g.meta?.sumber || '-')}</dd>`;
-    if (gridUrl) URL.revokeObjectURL(gridUrl);
-    gridUrl = URL.createObjectURL(new Blob([JSON.stringify(g)], { type: 'application/geo+json' }));
-    $('#grid-download').href = gridUrl;
-  }
-  loaders.grid = () => loadGrid().catch(fail());
-  $('#form-grid').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!confirm('Grid lama akan diganti seluruhnya. Lanjutkan?')) return;
-    try {
-      const file = e.target.file.files[0];
-      if (!file) throw new Error('Pilih file GeoJSON dulu.');
-      const t = await uploadFile(file, 'geojson');
-      const r = await api('PUT', '/grid', { path: t.path });
-      toast(`Grid diganti: ${r.jumlah} sel, tahun ${r.tahun.join(', ')}.`); e.target.reset(); loadGrid();
-    } catch (err) { fail()(err); }
-  });
-  // seret-lepas file ke kotak unggah
-  $$('.drop').forEach((d) => {
-    d.addEventListener('dragover', (e) => { e.preventDefault(); d.classList.add('is-over'); });
-    d.addEventListener('dragleave', () => d.classList.remove('is-over'));
-    d.addEventListener('drop', (e) => { e.preventDefault(); d.classList.remove('is-over'); $('input', d).files = e.dataTransfer.files; });
-  });
-
-  // =======================================================
   // MODEL 3D
   // =======================================================
   const mdl = { all: [], editing: null, hotspots: [], picking: false, localUrl: null };
@@ -321,11 +184,15 @@
     $('#model-list').innerHTML = mdl.all.map((m) => `
       <article class="item">
         <div class="item__thumb">${m.poster ? `<img src="${esc(abs(m.poster))}" alt="">` : `<model-viewer src="${esc(abs(m.file))}" camera-orbit="35deg 70deg auto" interaction-prompt="none" disable-zoom disable-pan environment-image="neutral"></model-viewer>`}</div>
-        <div class="item__body"><h3>${esc(m.nama)}</h3><p>${esc(m.id)} &middot; ${TIPE[m.tipe] || '-'} &middot; ${(m.hotspots || []).length} label</p></div>
+        <div class="item__body"><h3>${esc(m.nama)}</h3><p>${esc(m.id)} &middot; ${esc(m.tipe || '-')} &middot; ${(m.hotspots || []).length} label</p></div>
         <div class="item__actions"><button class="icon-btn" data-edit-model="${esc(m.id)}">Ubah</button></div>
       </article>`).join('') || '<div class="empty">Belum ada model 3D. Klik "+ Tambah model".</div>';
   }
-  loaders.model = () => loadModels().catch(fail());
+  loaders.model = () => {
+    loadModels().catch(fail());
+    // saran isian "Tipe unit" dari daftar tipe di Konten WebGIS
+    api('GET', '/vazza/konten').then((d) => { $('#unit-list').innerHTML = (d.konten.unit || []).map((u) => `<option value="${esc(u.nama)}">`).join(''); }).catch(() => {});
+  };
 
   function openModel(m) {
     mdl.editing = m ? m.id : null;
@@ -778,82 +645,133 @@
   });
 
   // =======================================================
-  // KONTEN ARTIKEL
+  // KONTEN WEBGIS
   // =======================================================
-  /** Bidang yang bisa diedit. type: check | line | text | paras | rows | lines */
-  const KF = [
-    { sec: 'Status' },
-    { k: 'draft', type: 'check', label: 'Tampilkan label "teks contoh, menunggu finalisasi" di web' },
-    { sec: '01 Latar belakang' },
-    { k: 'latar.lead', type: 'text', label: 'Kalimat pembuka di bawah judul' },
-    { k: 'latar.paragraf', type: 'paras', label: 'Paragraf', rows: 12 },
-    { k: 'latar.data_properti', type: 'rows', cols: ['label', 'isi'], label: 'Kotak "Isi data per properti"', hint: 'Satu baris satu item. Format: Label | Isi' },
-    { k: 'latar.manfaat', type: 'rows', cols: ['judul', 'isi'], label: 'Kartu "Siapa yang terbantu"', hint: 'Format: Judul | Penjelasan' },
-    { sec: '02 Cara membaca tiap lapisan peta' },
-    { k: 'peta.lapisan.grid.isi', type: 'text', label: 'Grid harga heksagon' },
-    { k: 'peta.lapisan.grid.catatan', type: 'text', label: 'Catatan kecil di bawah penjelasan grid' },
-    { k: 'peta.lapisan.listing.isi', type: 'text', label: 'Titik listing' },
-    { k: 'peta.lapisan.ortho.isi', type: 'text', label: 'Ortomosaik' },
-    { k: 'peta.lapisan.dem.isi', type: 'text', label: 'DEM atau elevasi' },
-    { sec: '04 Analisis' },
-    { k: 'analisis.lead', type: 'text', label: 'Kalimat pembuka di bawah judul' },
-    { k: 'analisis.zona.paragraf', type: 'paras', label: 'A. Harga dan zona' },
-    { k: 'analisis.akses.paragraf', type: 'paras', label: 'B. Harga dan akses transportasi', rows: 9 },
-    { k: 'analisis.akses.grafik_judul', type: 'line', label: 'B. Judul grafik batang' },
-    { k: 'analisis.akses.baris', type: 'rows', cols: ['label', 'nilai', 'persen'], label: 'B. Baris grafik', hint: 'Format: Label | Nilai yang ditulis | Panjang batang 0 sampai 100' },
-    { k: 'analisis.akses.catatan', type: 'text', label: 'B. Catatan di bawah grafik' },
-    { k: 'analisis.lahan.paragraf', type: 'paras', label: 'C. Harga dan kondisi permukaan lahan', rows: 9 },
-    { k: 'analisis.lahan.ringkasan_judul', type: 'line', label: 'C. Judul kotak ringkasan' },
-    { k: 'analisis.lahan.ringkasan', type: 'rows', cols: ['label', 'nilai'], label: 'C. Isi kotak ringkasan', hint: 'Format: Label | Nilai' },
-    { sec: '08 Penutup' },
-    { k: 'penutup.paragraf', type: 'paras', label: 'Paragraf penutup', rows: 9 },
-    { k: 'penutup.referensi', type: 'lines', label: 'Referensi', rows: 8, hint: 'Satu referensi per baris. Tulis *teks* untuk huruf miring.' },
-  ];
+  const kw = { data: null, kategori: [] };
+  const formKw = $('#form-kw');
   const getP = (o, path) => path.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
   const setP = (o, path, v) => { const ks = path.split('.'); const last = ks.pop(); ks.reduce((a, k) => (a[k] ??= {}), o)[last] = v; };
-  const toText = (f, v) => {
-    if (f.type === 'paras') return (v || []).join('\n\n');
-    if (f.type === 'lines') return (v || []).join('\n');
-    if (f.type === 'rows') return (v || []).map((r) => f.cols.map((c) => r[c] ?? '').join(' | ')).join('\n');
-    return v ?? '';
+  const IMG_OK = ['image/png', 'image/jpeg', 'image/webp'];
+  /** Gambar yang belum diunggah disimpan sebagai { file, preview } sampai tombol simpan ditekan. */
+  const imgSrc = (v) => (v && typeof v === 'object' ? v.preview : abs(v));
+  const imgField = (path, label, small) => {
+    const v = getP(kw.data, path);
+    return `<div class="imgf${small ? ' imgf--sm' : ''}" data-imgf="${esc(path)}">
+      <div class="imgf__prev">${v ? `<img src="${esc(imgSrc(v))}" alt="" />` : '<span>Belum ada gambar</span>'}</div>
+      <div class="imgf__ctl">${label ? `<span class="imgf__label">${esc(label)}</span>` : ''}
+        ${v && typeof v === 'object' ? '<em class="muted small">belum diunggah, tersimpan saat menekan Simpan konten</em>' : ''}
+        <div class="imgf__btns"><label class="btn btn--ghost btn--sm">${v ? 'Ganti' : 'Pilih gambar'}<input type="file" accept=".png,.jpg,.jpeg,.webp" hidden data-img-file="${esc(path)}" /></label>
+        ${v ? `<button class="btn btn--ghost btn--sm" type="button" data-img-del="${esc(path)}">Hapus</button>` : ''}</div>
+      </div></div>`;
   };
-  const fromText = (f, t) => {
-    if (f.type === 'paras') return t.split(/\n\s*\n/).map((x) => x.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
-    if (f.type === 'lines') return t.split('\n').map((x) => x.trim()).filter(Boolean);
-    if (f.type === 'rows') {
-      return t.split('\n').map((x) => x.trim()).filter(Boolean).map((line) => {
-        const parts = line.split('|').map((x) => x.trim());
-        return Object.fromEntries(f.cols.map((c, i) => [c, c === 'persen' ? Number(String(parts[i] || '0').replace(',', '.')) || 0 : (parts[i] || '')]));
-      });
-    }
-    return t.trim();
+  const refreshImg = (path) => {
+    const slot = $(`[data-img-slot="${CSS.escape(path)}"]`);
+    if (slot) { slot.innerHTML = imgField(path, slot.dataset.label); return; }
+    const box = $(`[data-imgf="${CSS.escape(path)}"]`);
+    if (box) box.outerHTML = imgField(path, box.querySelector('.imgf__label')?.textContent, box.classList.contains('imgf--sm'));
   };
+  const val = (v) => esc(v ?? '');
 
-  const formK = $('#form-konten');
-  function renderKontenForm(k) {
-    $('#konten-fields').innerHTML = KF.map((f, i) => {
-      if (f.sec) return `<h2 class="konten__sec">${esc(f.sec)}</h2>`;
-      const v = getP(k, f.k);
-      if (f.type === 'check') return `<label class="f check"><input type="checkbox" data-kf="${i}" ${v ? 'checked' : ''} /> ${esc(f.label)}</label>`;
-      const hint = f.hint ? `<small class="muted">${esc(f.hint)}</small>` : (f.type === 'paras' ? '<small class="muted">Pisahkan paragraf dengan satu baris kosong. **tebal**, *miring*</small>' : '');
-      const field = f.type === 'line'
-        ? `<input data-kf="${i}" value="${esc(v)}" maxlength="300" />`
-        : `<textarea data-kf="${i}" rows="${f.rows || (f.type === 'text' ? 3 : 6)}">${esc(toText(f, v))}</textarea>`;
-      return `<label class="f f--wide"><span>${esc(f.label)}</span>${field}${hint}</label>`;
-    }).join('');
+  function renderUnits() {
+    const units = kw.data.unit || [];
+    $('#kw-units').innerHTML = units.map((u, i) => `<fieldset class="kw-unit">
+      <legend>Tipe ${i + 1}${u.nama ? `: ${esc(u.nama)}` : ''}</legend>
+      <div class="kw-unit__grid">
+        <div class="form-grid form-grid--4">
+          <label class="f"><span>Nama tipe *</span><input data-k="unit.${i}.nama" value="${val(u.nama)}" maxlength="60" required /></label>
+          <label class="f"><span>Ukuran kavling</span><input data-k="unit.${i}.dimensi" value="${val(u.dimensi)}" maxlength="30" placeholder="5 x 12" /></label>
+          <label class="f"><span>Luas tanah (m²)</span><input data-k="unit.${i}.lt" value="${val(u.lt)}" inputmode="decimal" /></label>
+          <label class="f"><span>Luas bangunan (m²)</span><input data-k="unit.${i}.lb" value="${val(u.lb)}" inputmode="decimal" /></label>
+          <label class="f"><span>Kamar tidur</span><input data-k="unit.${i}.kt" value="${val(u.kt)}" inputmode="numeric" /></label>
+          <label class="f"><span>Kamar mandi</span><input data-k="unit.${i}.km" value="${val(u.km)}" inputmode="numeric" /></label>
+          <label class="f"><span>Carport</span><input data-k="unit.${i}.carport" value="${val(u.carport)}" inputmode="numeric" /></label>
+          <label class="f"><span>Jumlah lantai</span><input data-k="unit.${i}.lantai" value="${val(u.lantai)}" inputmode="numeric" /></label>
+          <label class="f f--wide"><span>Pembagian ruang (satu baris per lantai)</span><textarea data-k="unit.${i}.ruang" rows="2">${esc(Array.isArray(u.ruang) ? u.ruang.join('\n') : u.ruang || '')}</textarea></label>
+        </div>
+        ${imgField(`unit.${i}.denah`, 'Denah')}
+      </div>
+      <div class="kw-row-actions">
+        <button class="btn btn--ghost btn--sm" type="button" data-unit-up="${i}" ${i ? '' : 'disabled'}>Naikkan</button>
+        <button class="btn btn--danger btn--sm" type="button" data-unit-del="${i}">Hapus tipe</button>
+      </div>
+    </fieldset>`).join('') || '<div class="empty">Belum ada tipe unit.</div>';
+    $('#unit-list').innerHTML = units.filter((u) => u.nama).map((u) => `<option value="${esc(u.nama)}">`).join('');
   }
-  async function loadKonten() { renderKontenForm(await api('GET', '/konten')); }
-  loaders.konten = () => loadKonten().catch(fail());
-  formK.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const out = {};
-    $$('[data-kf]', formK).forEach((el) => {
-      const f = KF[el.dataset.kf];
-      setP(out, f.k, f.type === 'check' ? el.checked : fromText(f, el.value));
-    });
-    try { renderKontenForm(await api('PUT', '/konten', out)); toast('Teks artikel disimpan.'); } catch (err) { fail()(err); }
+
+  function renderTempat() {
+    const list = kw.data.brosur?.tempat || [];
+    const opts = (sel) => kw.kategori.map((k) => `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(KAT_LABEL[k] || k)}</option>`).join('');
+    $('#kw-tempat').innerHTML = list.map((t, i) => `<div class="kw-tempat__row">
+      ${imgField(`brosur.tempat.${i}.foto`, '', true)}
+      <label class="f"><span>Nama tempat *</span><input data-k="brosur.tempat.${i}.nama" value="${val(t.nama)}" maxlength="120" required /></label>
+      <label class="f"><span>Kategori</span><select data-k="brosur.tempat.${i}.kategori">${opts(t.kategori)}</select></label>
+      <button class="btn btn--danger btn--sm" type="button" data-tempat-del="${i}" aria-label="Hapus ${esc(t.nama || 'tempat')}">Hapus</button>
+    </div>`).join('') || '<div class="empty">Belum ada tempat dari brosur.</div>';
+  }
+
+  function fillKw() {
+    $$('[data-k]', formKw).forEach((el) => { if (!el.closest('#kw-units, #kw-tempat')) el.value = getP(kw.data, el.dataset.k) ?? ''; });
+    $$('[data-img-slot]', formKw).forEach((s) => refreshImg(s.dataset.imgSlot));
+    renderUnits(); renderTempat();
+    $('#kw-error').textContent = '';
+  }
+  async function loadKw() {
+    const d = await api('GET', '/vazza/konten');
+    kw.data = d.konten; kw.kategori = d.kategori;
+    fillKw();
+  }
+  loaders.konten = () => loadKw().catch(fail($('#kw-error')));
+
+  formKw.addEventListener('input', (e) => {
+    const k = e.target.dataset.k; if (!k) return;
+    setP(kw.data, k, e.target.value);
+    if (/^unit\.\d+\.nama$/.test(k)) { const lg = e.target.closest('fieldset').querySelector('legend'); lg.textContent = lg.textContent.replace(/(Tipe \d+).*/, `$1${e.target.value ? `: ${e.target.value}` : ''}`); }
   });
-  $('#btn-konten-reset').addEventListener('click', () => { if (confirm('Batalkan perubahan yang belum disimpan?')) loadKonten().catch(fail()); });
+  formKw.addEventListener('change', (e) => {
+    const path = e.target.dataset.imgFile; if (!path) return;
+    const file = e.target.files[0]; if (!file) return;
+    if (!IMG_OK.includes(file.type)) return toast('Pilih gambar JPG, PNG, atau WebP.', 'err');
+    if (file.size > 10 * 1024 * 1024) return toast('Ukuran gambar maksimal 10 MB. Perkecil dulu, misalnya lewat squoosh.app.', 'err');
+    setP(kw.data, path, { file, preview: URL.createObjectURL(file) });
+    refreshImg(path);
+  });
+  formKw.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const d = b.dataset;
+    if (d.imgDel) { setP(kw.data, d.imgDel, null); refreshImg(d.imgDel); return; }
+    const units = kw.data.unit ||= [];
+    const tempat = (kw.data.brosur ||= {}).tempat ||= [];
+    if ('unitAdd' in d) { units.push({ nama: '', ruang: [] }); renderUnits(); $$('#kw-units fieldset').at(-1).querySelector('input').focus(); }
+    else if (d.unitDel) { if (confirm(`Hapus tipe ${units[d.unitDel].nama || 'ini'}?`)) { units.splice(+d.unitDel, 1); renderUnits(); } }
+    else if (d.unitUp) { const i = +d.unitUp; [units[i - 1], units[i]] = [units[i], units[i - 1]]; renderUnits(); }
+    else if ('tempatAdd' in d) { tempat.push({ nama: '', kategori: kw.kategori[0], foto: null }); renderTempat(); $$('#kw-tempat input[data-k]').at(-1).focus(); }
+    else if (d.tempatDel) { tempat.splice(+d.tempatDel, 1); renderTempat(); }
+  });
+
+  /** Semua path gambar yang ada di konten. */
+  const imgPaths = (k) => ['logo', 'proyek.foto', 'brosur.gambar',
+    ...(k.unit || []).map((_, i) => `unit.${i}.denah`), ...(k.brosur?.tempat || []).map((_, i) => `brosur.tempat.${i}.foto`)];
+
+  formKw.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = $('#kw-error'); err.textContent = '';
+    const bad = $$('[required]', formKw).find((el) => !el.value.trim());
+    if (bad) { err.textContent = 'Kolom bertanda * wajib diisi.'; bad.focus(); return; }
+    const btn = $('button[type=submit]', formKw), prog = $('#kw-progress');
+    btn.disabled = true;
+    try {
+      const pending = imgPaths(kw.data).filter((p) => { const v = getP(kw.data, p); return v && typeof v === 'object'; });
+      for (const [n, p] of pending.entries()) {
+        prog.hidden = false;
+        const t = await uploadFile(getP(kw.data, p).file, 'gambar', (f) => { prog.firstElementChild.style.width = `${((n + f) / pending.length) * 100}%`; });
+        setP(kw.data, p, t.url);
+      }
+      kw.data = await api('PUT', '/vazza/konten', kw.data);
+      fillKw();
+      toast('Konten WebGIS disimpan.');
+    } catch (ex) { fail(err)(ex); } finally { btn.disabled = false; prog.hidden = true; }
+  });
+  $('#btn-kw-reset').addEventListener('click', () => { if (confirm('Batalkan perubahan yang belum disimpan?')) loadKw().catch(fail($('#kw-error'))); });
 
   // =======================================================
   // AKUN

@@ -47,7 +47,6 @@
     const tgl = new Date(`${SRC.diambil}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
     document.getElementById('src-fasilitas').textContent = `Sumber fasilitas: OpenStreetMap (© OpenStreetMap contributors, ODbL), diambil ${tgl}, ${SRC.jumlah.toLocaleString('id-ID')} titik dalam radius ${SRC.radius_m / 1000} km. Kelengkapan data OSM perlu dicek di lapangan.`;
     document.getElementById('about-src-fasilitas').textContent = `OpenStreetMap via Overpass API, diambil ${tgl} (lisensi ODbL)`;
-    document.getElementById('about-batas-data').textContent = 'Fasilitas berasal dari OpenStreetMap, sehingga tempat yang belum dipetakan relawan OSM tidak muncul.';
     if (D.JUMLAH_SURVEI) document.getElementById('src-fasilitas').textContent += ` Termasuk ${D.JUMLAH_SURVEI.toLocaleString('id-ID')} titik hasil survei lapangan.`;
     const pill = document.querySelector('.proto-pill');
     pill.textContent = 'Data OSM';
@@ -497,42 +496,73 @@
   $$('[data-goto-tab]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.gotoTab)));
 
   // ======================================================
-  // FASILITAS: akses unggulan dari brosur
+  // KONTEN HALAMAN (diatur di admin, menu Konten WebGIS)
   // ======================================================
-  const catOf = (id) => D.CATEGORIES.find((c) => c.id === id);
-  $('#spots').innerHTML = D.BROSUR.foto.map((b) => { const c = catOf(b.kategori); return `<figure class="spot">
-    <img src="${b.foto}" alt="${esc(b.nama)}" loading="lazy" />
+  const K = D.KONTEN || {};
+  const setText = (sel, txt) => { const el = $(sel); if (!el) return; el.textContent = txt || ''; el.hidden = !txt; };
+  setText('#brand-title', K.judul || 'WebGIS Vazza Living');
+  setText('#brand-sub', K.subjudul);
+  if (K.logo) $('#brand-logo').src = K.logo; else $('#brand-logo')?.remove();
+  document.title = [K.judul, K.subjudul].filter(Boolean).join(' · ');
+  setText('#about-tujuan', K.tentang?.tujuan);
+  setText('#about-batas', K.tentang?.batasan);
+
+  // ---------- fasilitas menurut brosur ----------
+  const catOf = (id) => D.CATEGORIES.find((c) => c.id === id) || D.CATEGORIES[0];
+  const B = K.brosur || {};
+  const tempat = B.tempat || [];
+  const bergambar = tempat.filter((t) => t.foto), lainnya = tempat.filter((t) => !t.foto);
+  $('#spots').innerHTML = bergambar.map((b) => { const c = catOf(b.kategori); return `<figure class="spot">
+    <img src="${esc(b.foto)}" alt="${esc(b.nama)}" loading="lazy" />
     <figcaption><span class="spot__cat" style="--c:${c.color}">${esc(c.label)}</span>${esc(b.nama)}</figcaption>
   </figure>`; }).join('');
-  $('#spots-more').innerHTML = D.BROSUR.lainnya.map((b) => { const c = catOf(b.kategori); return `<li><span class="dot" style="background:${c.color}"></span>${esc(b.nama)}</li>`; }).join('');
+  $('#spots').hidden = !bergambar.length;
+  $('#spots-more').innerHTML = lainnya.map((b) => `<li><span class="dot" style="background:${catOf(b.kategori).color}"></span>${esc(b.nama)}</li>`).join('');
+  $('#spots-more').hidden = !lainnya.length;
+  setText('#spots-note', B.catatan);
+  $('#btn-brosur').hidden = !B.gambar;
+  if (B.gambar) $('#brosur-img').src = B.gambar;
+  $('#card-brosur').hidden = !tempat.length && !B.gambar;
   $('#btn-brosur').addEventListener('click', () => $('#dlg-brosur').showModal());
 
   // ======================================================
-  // PROYEK: tipe unit + 3D
+  // PROYEK: foto, deskripsi, tipe unit
   // ======================================================
+  const Pj = K.proyek || {};
+  setText('#hero-title', Pj.judul);
+  setText('#hero-desc', Pj.deskripsi);
+  setText('#hero-caption', Pj.keterangan_foto);
+  if (Pj.foto) { $('#hero-photo').src = Pj.foto; $('#hero-photo').alt = Pj.keterangan_foto || `Foto ${Pj.judul || 'proyek'}`; } else $('#hero-photo')?.remove();
+
   const I_BED = 'M3 12V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a2 2 0 0 1 1 1.7V20h-2v-2H4v2H2v-6.3A2 2 0 0 1 3 12Zm2 0h6V9H5v3Zm8 0h6V9h-6v3Z';
   const I_BATH = 'M7 4a3 3 0 0 1 3 3H8a1 1 0 1 0-2 0v5h16v2a6 6 0 0 1-3 5.2V21h-2v-1H7v1H5v-1.8A6 6 0 0 1 2 14v-2h2V7a3 3 0 0 1 3-3Z';
   const I_CAR = 'M5 11 6.5 6.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11a2 2 0 0 1 2 2v5h-2v2h-2v-2H7v2H5v-2H3v-5a2 2 0 0 1 2-2Zm2.1 0h9.8l-1.2-4H8.3l-1.2 4ZM6.5 13a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm11 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z';
-  const facts = (u) => `<li>${icon(I_BED, 14)} ${u.kt} kamar tidur</li><li>${icon(I_BATH, 14)} ${u.km} kamar mandi</li>${u.carport ? `<li>${icon(I_CAR, 14)} ${u.carport} carport</li>` : ''}`;
-  const img = (src, alt, cls) => `<img class="${cls}" src="${src}" alt="${esc(alt)}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'${cls} img-missing',textContent:'${esc(alt)} menyusul'}))" />`;
-  const units = [...D.UNITS].sort((a, b) => (b.unggulan ? 1 : 0) - (a.unggulan ? 1 : 0));
-  $('#units').innerHTML = units.map((u) => `<article class="unit${u.unggulan ? ' unit--feat' : ''}">
-    ${u.unggulan ? `<span class="unit__badge">Denah tersedia</span>${img(u.denah, `Denah ${u.nama}`, 'unit__thumb')}` : ''}
+  const ada = (v) => v !== null && v !== undefined && v !== '';
+  const fmtN = (v) => Number(v).toLocaleString('id-ID');
+  const facts = (u) => [ada(u.kt) && `<li>${icon(I_BED, 14)} ${fmtN(u.kt)} kamar tidur</li>`, ada(u.km) && `<li>${icon(I_BATH, 14)} ${fmtN(u.km)} kamar mandi</li>`, ada(u.carport) && +u.carport > 0 && `<li>${icon(I_CAR, 14)} ${fmtN(u.carport)} carport</li>`].filter(Boolean).join('');
+  const img = (src, alt, cls) => `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'${cls} img-missing',textContent:'Gambar belum bisa dimuat'}))" />`;
+  const UNIT = (K.unit || []).map((u, i) => ({ ...u, i }));
+  const units = [...UNIT].sort((a, b) => (b.denah ? 1 : 0) - (a.denah ? 1 : 0));
+  $('#units').innerHTML = units.map((u) => `<article class="unit${u.denah ? ' unit--feat' : ''}">
+    ${u.denah ? `<span class="unit__badge">Denah tersedia</span>${img(u.denah, `Denah ${u.nama}`, 'unit__thumb')}` : ''}
     <h3>${esc(u.nama)}${u.dimensi ? ` <small>${esc(u.dimensi)}</small>` : ''}</h3>
-    <p class="unit__size"><b>${u.lt}</b>/<b>${u.lb}</b> m²<small>tanah / bangunan${u.lantai ? ` · ${u.lantai} lantai` : ''}</small></p>
+    ${ada(u.lt) || ada(u.lb) ? `<p class="unit__size"><b>${ada(u.lt) ? fmtN(u.lt) : '-'}</b>/<b>${ada(u.lb) ? fmtN(u.lb) : '-'}</b> m²<small>tanah / bangunan${ada(u.lantai) ? ` · ${fmtN(u.lantai)} lantai` : ''}</small></p>` : ''}
     <ul>${facts(u)}</ul>
-    ${u.unggulan ? `<button class="btn btn--primary btn--sm" type="button" data-unit="${esc(u.nama)}">Lihat denah</button>` : '<span class="unit__price">Denah menyusul</span>'}
+    ${u.denah ? `<button class="btn btn--primary btn--sm" type="button" data-unit="${u.i}">Lihat denah</button>` : '<span class="unit__price">Denah menyusul</span>'}
   </article>`).join('');
+  $('#card-units').hidden = !units.length;
+  setText('#units-tag', K.unit_label);
+  setText('#units-note', K.unit_catatan);
   $('#units').addEventListener('click', (e) => {
     const b = e.target.closest('[data-unit]'); if (!b) return;
-    const u = D.UNITS.find((x) => x.nama === b.dataset.unit);
+    const u = UNIT[Number(b.dataset.unit)];
     $('#unit-title').innerHTML = `Tipe ${esc(u.nama)} <small>${esc(u.dimensi || '')}</small>`;
     $('#unit-body').innerHTML = `<div class="unit-detail">
       ${img(u.denah, `Denah ${u.nama}`, 'unit-detail__plan')}
       <div>
-        <div class="unit-detail__stats"><div><b>${u.lt}</b><small>m² tanah</small></div><div><b>${u.lb}</b><small>m² bangunan</small></div><div><b>${u.lantai || '-'}</b><small>lantai</small></div></div>
+        <div class="unit-detail__stats"><div><b>${ada(u.lt) ? fmtN(u.lt) : '-'}</b><small>m² tanah</small></div><div><b>${ada(u.lb) ? fmtN(u.lb) : '-'}</b><small>m² bangunan</small></div><div><b>${ada(u.lantai) ? fmtN(u.lantai) : '-'}</b><small>lantai</small></div></div>
         <ul class="unit-detail__facts">${facts(u)}</ul>
-        ${u.ruang ? `<ul class="unit-detail__rooms">${u.ruang.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
+        ${u.ruang && u.ruang.length ? `<ul class="unit-detail__rooms">${u.ruang.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
         <p class="note">Sumber: brosur resmi Vazza Living, PT Jaya Real Property.</p>
       </div></div>`;
     $('#dlg-unit').showModal();
@@ -549,10 +579,12 @@
     setTimeout(() => map.invalidateSize(), 250);
   });
   $('#about-ncat').textContent = D.CATEGORIES.length;
-  const P = D.PEMBUAT;
-  $('#maker').innerHTML = `<p class="maker__name">${esc(P.nama)}</p><p class="maker__meta">${esc(P.peran)} · ${esc(P.kampus)}</p>
-    <p class="maker__meta">Output kegiatan magang di ${esc(P.tempat)}, ${P.tahun}${P.pembimbing ? `<br>Pembimbing: ${esc(P.pembimbing)}` : ''}</p>`;
-  $('#credit-line').innerHTML = `Dibuat oleh <b>${esc(P.nama)}</b> (${esc(P.kampus)}) sebagai output magang di ${esc(P.tempat)}, ${P.tahun}.`;
+  const P = D.PEMBUAT || {};
+  const baris = (arr) => arr.filter(Boolean).map(esc).join(' · ');
+  $('#maker').innerHTML = `<p class="maker__name">${esc(P.nama || 'Mahasiswa magang')}</p>
+    <p class="maker__meta">${baris(['Mahasiswa magang', P.prodi, P.kampus])}${P.nim ? ` · NIM ${esc(P.nim)}` : ''}</p>
+    <p class="maker__meta">Output kegiatan magang di ${esc(P.tempat || 'PT Jaya Real Property')}${P.divisi ? `, ${esc(P.divisi)}` : ''}${P.periode ? ` (${esc(P.periode)})` : ''}${P.pembimbing ? `<br>Pembimbing: ${esc(P.pembimbing)}` : ''}</p>`;
+  $('#credit-line').innerHTML = D.kredit(P);
   $$('[data-open-about]').forEach((a) => a.addEventListener('click', () => $('#dlg-about').showModal()));
 
   // ======================================================

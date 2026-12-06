@@ -1,8 +1,8 @@
 {
-  "name": "geoproperti",
-  "version": "1.1.0",
+  "name": "webgis-vazza-living",
+  "version": "2.0.0",
   "private": true,
-  "description": "GeoProperti: web peta harga properti + API + halaman admin (lokal: SQLite, online: Vercel + Supabase)",
+  "description": "WebGIS Vazza Living at Graha Raya: peta aksesibilitas fasilitas publik + API + halaman admin (lokal: SQLite, online: Vercel + Supabase)",
   "main": "backend/server.js",
   "engines": {
     "node": ">=22.13"

@@ -17,10 +17,6 @@ function createSqliteStore() {
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   db.exec(`
   CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-  CREATE TABLE IF NOT EXISTS listings (
-    id TEXT PRIMARY KEY, nama TEXT NOT NULL, tipe TEXT NOT NULL CHECK (tipe IN ('rumah','ruko','kavling')),
-    tahun INTEGER NOT NULL, zona TEXT, lat REAL NOT NULL, lng REAL NOT NULL, luas_tanah REAL NOT NULL,
-    luas_bangunan REAL DEFAULT 0, harga_m2 REAL NOT NULL, harga_total REAL NOT NULL, updated_at TEXT DEFAULT (datetime('now')));
   CREATE TABLE IF NOT EXISTS models (
     id TEXT PRIMARY KEY, nama TEXT NOT NULL, file TEXT NOT NULL, poster TEXT, lat REAL NOT NULL, lng REAL NOT NULL,
     tipe TEXT, deskripsi TEXT, akuisisi TEXT, hotspots TEXT, urutan INTEGER DEFAULT 0, updated_at TEXT DEFAULT (datetime('now')));
@@ -144,14 +140,6 @@ function createSqliteStore() {
       check(table);
       const st = db.prepare(`DELETE FROM ${table} WHERE id = ?`);
       return tx(() => ids.reduce((n, id) => n + st.run(id).changes, 0));
-    },
-    async importListings(rows, replace) {
-      const st = db.prepare(upsertSql('listings'));
-      tx(() => {
-        if (replace) db.exec('DELETE FROM listings');
-        rows.forEach((r) => st.run(...toDb('listings', r)));
-      });
-      return rows.length;
     },
     files,
   };

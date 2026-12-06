@@ -227,6 +227,6 @@ Masih perlu:
 3. Data fasilitas asli dari OpenStreetMap dan survei lapangan menggantikan data contoh.
    Caranya: dari folder repo jalankan `node scripts/ambil-osm.js` (butuh Node 18 ke atas dan internet).
    Skrip mengambil fasilitas dalam radius 5 km lewat Overpass API, memetakan tag OSM ke 9 kategori,
-   lalu menulis `frontend/vazza/fasilitas-osm.js`. Peta otomatis memakai file itu dan teks sumbernya
+   lalu menulis `frontend/js/fasilitas-osm.js`. Peta otomatis memakai file itu dan teks sumbernya
    berganti menjadi OSM beserta tanggal pengambilan. Commit file itu supaya ikut ter-deploy.
    Jika titik pusat diganti, samakan `CENTER` di skrip dan di `vazza-data.js`, lalu jalankan ulang.

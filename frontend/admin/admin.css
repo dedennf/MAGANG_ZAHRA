@@ -159,12 +159,33 @@ label.btn { cursor: pointer; }
   .form-grid, .form-grid--3 { grid-template-columns: 1fr; }
 }
 
-/* Konten artikel */
-.konten__sec { grid-column: 1 / -1; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--brand); margin: 1.1rem 0 0; padding-top: .9rem; border-top: 1px solid var(--line, #e5e7eb); }
-.konten__sec:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
-.konten .f textarea { min-height: 4.5rem; line-height: 1.5; resize: vertical; font: inherit; }
-.konten .f.check { grid-column: 1 / -1; align-self: start; gap: .5rem; }
-.konten__actions { position: sticky; bottom: 0; background: var(--surface); padding-top: .75rem; }
+/* Konten WebGIS */
+.kw { display: grid; gap: 1rem; }
+.kw textarea { min-height: 4rem; line-height: 1.5; resize: vertical; font: inherit; }
+.konten__actions { position: sticky; bottom: 0; z-index: 5; background: var(--surface); padding: .75rem 0; border-top: 1px solid var(--line); align-items: center; }
+.imgf { display: flex; gap: .9rem; align-items: center; }
+.imgf__prev { width: 150px; height: 100px; flex: none; border-radius: 10px; background: var(--surface-2); border: 1px dashed var(--line); display: grid; place-items: center; overflow: hidden; }
+.imgf__prev img { width: 100%; height: 100%; object-fit: contain; }
+.imgf__prev span { font-size: .75rem; color: var(--ink-2, #475569); text-align: center; padding: .3rem; }
+.imgf__ctl { display: grid; gap: .35rem; }
+.imgf__label { font-size: .85rem; font-weight: 600; }
+.imgf__btns { display: flex; gap: .4rem; flex-wrap: wrap; }
+.imgf--sm .imgf__prev { width: 84px; height: 60px; }
+.imgf--sm .imgf__ctl { gap: .25rem; }
+.kw-units, .kw-tempat { display: grid; gap: .8rem; margin-top: 1rem; }
+.kw-unit { border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1rem 1rem; margin: 0; }
+.kw-unit legend { font-weight: 700; padding: 0 .4rem; }
+.kw-unit__grid { display: grid; grid-template-columns: 1fr 220px; gap: 1rem; align-items: start; }
+.kw-unit__grid > .imgf { flex-direction: column; align-items: stretch; }
+.kw-unit__grid > .imgf .imgf__prev { width: 100%; height: 150px; }
+.kw-row-actions { display: flex; gap: .5rem; justify-content: flex-end; margin-top: .6rem; }
+.kw-tempat__row { display: grid; grid-template-columns: minmax(230px, auto) 1fr 180px auto; gap: .8rem; align-items: end; padding-bottom: .8rem; border-bottom: 1px solid var(--line); }
+.kw-tempat__row:last-child { border-bottom: 0; }
+@media (max-width: 1000px) {
+  .kw-unit__grid { grid-template-columns: 1fr; }
+  .kw-tempat__row { grid-template-columns: 1fr 1fr; }
+  .kw-tempat__row .imgf { grid-column: 1 / -1; }
+}
 
 /* status pembacaan GeoTIFF */
 .tiff-status { padding: .6rem .8rem; border-radius: 10px; font-size: .84rem; line-height: 1.5; background: var(--surface-2); color: var(--ink-2, #475569); }
@@ -173,7 +194,7 @@ label.btn { cursor: pointer; }
 .tiff-status--ok { background: #e7f6f1; color: #0f5132; }
 .tiff-status--err { background: #fdecea; color: #b42318; }
 
-/* menu Vazza */
+/* menu Lokasi & fasilitas */
 .card__row { display: flex; flex-wrap: wrap; gap: .8rem; justify-content: space-between; align-items: flex-start; margin-bottom: .4rem; }
 .card__title { margin: 0 0 .6rem; font-size: 1.05rem; }
 .card__row .card__title { margin: 0; }

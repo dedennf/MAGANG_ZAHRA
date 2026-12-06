@@ -65,7 +65,7 @@ function createSupabaseStore({ url, key, bucket, client }) {
     if (error.code === 'PGRST205' || error.code === '42P01' || /does not exist|schema cache/i.test(error.message || '')) {
       throw new ConfigError('Tabel database belum dibuat. Jalankan file supabase/schema.sql di SQL Editor Supabase.');
     }
-    console.error(`[GeoProperti] Supabase gagal saat ${what}:`, error);
+    console.error(`[WebGIS Vazza] Supabase gagal saat ${what}:`, error);
     const e = new Error(explain(error, what));
     e.status = 500;
     e.expose = true; // pesan Supabase tidak memuat kunci, aman ditampilkan ke admin
@@ -191,12 +191,6 @@ function createSupabaseStore({ url, key, bucket, client }) {
       const { data, error } = await sb.from(table).delete().eq('id', id).select('id');
       fail(error, `hapus ${table}`);
       return data.length > 0;
-    },
-    /** Satu transaksi di database (fungsi import_listings di schema.sql). */
-    async importListings(rows, replace) {
-      const { data, error } = await sb.rpc('import_listings', { rows: rows.map((r) => pick('listings', r)), replace_all: !!replace });
-      fail(error, 'import listing');
-      return Number(data) || rows.length;
     },
     files,
   };
