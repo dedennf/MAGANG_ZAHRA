@@ -19,7 +19,37 @@
     const a = Math.sin(rad(la2 - la1) / 2) ** 2 + Math.cos(rad(la1)) * Math.cos(rad(la2)) * Math.sin(rad(lo2 - lo1) / 2) ** 2;
     return 2 * R * Math.asin(Math.sqrt(a));
   }
-  const FAC = D.FACILITIES.map((f) => ({ ...f, garis: haversine(D.CENTER, [f.lat, f.lng]) })).sort((a, b) => a.garis - b.garis);
+  // Jarak lewat jalan: pohon jalur terpendek dari jaringan jalan OSM (frontend/js/jalan.js, dibuat scripts/ambil-jalan.js).
+  // Fasilitas disambungkan ke simpul jalan terdekat, lalu jaraknya dijumlah sampai titik pusat.
+  const JALAN = (() => {
+    const J = window.VAZZA_JALAN;
+    if (!J || !J.simpul || haversine(J.pusat, D.CENTER) > 30) return null; // titik pusat dipindah, pohon tidak berlaku
+    const n = J.simpul.length / 4, lat = new Float64Array(n), lng = new Float64Array(n), induk = new Int32Array(n), jarak = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      lat[i] = J.pusat[0] + J.simpul[i * 4] / 1e6; lng[i] = J.pusat[1] + J.simpul[i * 4 + 1] / 1e6;
+      induk[i] = J.simpul[i * 4 + 2]; jarak[i] = J.simpul[i * 4 + 3];
+    }
+    const kx = Math.cos(rad(D.CENTER[0]));
+    function ukur(p) {
+      let best = 0, bd = Infinity;
+      for (let i = 0; i < n; i++) { const dy = lat[i] - p[0], dx = (lng[i] - p[1]) * kx, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } }
+      const sambung = haversine(p, [lat[best], lng[best]]);
+      return { jarak: J.snap_pusat + jarak[best] + sambung, simpul: best };
+    }
+    function jalur(i, ujung) {
+      const pts = [ujung];
+      for (let v = i; v !== -1; v = induk[v]) pts.push([lat[v], lng[v]]);
+      pts.push(D.CENTER);
+      return pts.reverse();
+    }
+    return { ukur, jalur };
+  })();
+  const FAC = D.FACILITIES.map((f) => {
+    const garis = haversine(D.CENTER, [f.lat, f.lng]);
+    const u = JALAN && JALAN.ukur([f.lat, f.lng]);
+    return { ...f, garis, jarak: u ? Math.max(u.jarak, garis) : garis, simpul: u ? u.simpul : null };
+  }).sort((a, b) => a.jarak - b.jarak);
+  const VIA = JALAN ? 'lewat jalan' : 'garis lurus';
 
   // ---------- cincin radius (bisa diatur, disimpan di peramban) ----------
   const LIM = D.RING_LIMIT;
@@ -45,12 +75,12 @@
   const SRC = D.SUMBER_FASILITAS;
   if (SRC) {
     const tgl = new Date(`${SRC.diambil}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-    document.getElementById('src-fasilitas').textContent = `Sumber fasilitas: OpenStreetMap (© OpenStreetMap contributors, ODbL), diambil ${tgl}, ${SRC.jumlah.toLocaleString('id-ID')} titik dalam radius ${SRC.radius_m / 1000} km. Kelengkapan data OSM perlu dicek di lapangan.`;
+    document.getElementById('src-fasilitas').textContent = `Sumber fasilitas: OpenStreetMap (© OpenStreetMap contributors, ODbL), diambil ${tgl}, ${SRC.jumlah.toLocaleString('id-ID')} titik dalam radius ${SRC.radius_m / 1000} km.`;
     document.getElementById('about-src-fasilitas').textContent = `OpenStreetMap via Overpass API, diambil ${tgl} (lisensi ODbL)`;
     if (D.JUMLAH_SURVEI) document.getElementById('src-fasilitas').textContent += ` Termasuk ${D.JUMLAH_SURVEI.toLocaleString('id-ID')} titik hasil survei lapangan.`;
     const pill = document.querySelector('.proto-pill');
     pill.textContent = 'Data OSM';
-    pill.title = `Fasilitas dari OpenStreetMap (${tgl}). Data demografi dan bencana masih contoh.`;
+    pill.title = `Fasilitas dari OpenStreetMap (${tgl}).`;
   }
   const RING_KEY = 'vazza.rings';
   const cleanRings = (arr) => [...new Set(arr.map(Number).filter((m) => Number.isFinite(m) && m >= LIM.min && m <= LIM.max).map(Math.round))].sort((a, b) => a - b).slice(0, LIM.count);
@@ -165,8 +195,8 @@
     facLayer.clearLayers();
     FAC.forEach((f) => {
       if (!state.cats.has(f.cat)) return;
-      const m = L.marker([f.lat, f.lng], { icon: facIcon(f, nearestIds.has(f.id)), title: f.nama, riseOnHover: true, opacity: f.garis <= state.ring ? 1 : 0.45 });
-      m.bindTooltip(`<b>${esc(f.nama)}</b><br>${esc(CAT[f.cat].label)} · ${fmtDist(f.garis)}`, { direction: 'top', offset: [0, -8] });
+      const m = L.marker([f.lat, f.lng], { icon: facIcon(f, nearestIds.has(f.id)), title: f.nama, riseOnHover: true, opacity: f.jarak <= state.ring ? 1 : 0.45 });
+      m.bindTooltip(`<b>${esc(f.nama)}</b><br>${esc(CAT[f.cat].label)} · ${fmtDist(f.jarak)}`, { direction: 'top', offset: [0, -8] });
       m.on('click', () => select(f.id, { fly: false }));
       m.addTo(facLayer);
       markers[f.id] = m;
@@ -174,6 +204,15 @@
   }
 
   // ---------- garis jarak ke fasilitas terpilih ----------
+  /** Ruang peta yang benar-benar terlihat: tidak tertutup baris kategori di atas, tombol radius, dan lembar bawah di HP. */
+  function ruangPeta() {
+    const mr = map.getContainer().getBoundingClientRect();
+    const atas = [$('#chips')].filter(Boolean).map((el) => el.getBoundingClientRect().bottom - mr.top);
+    const bawah = [$('#rings'), innerWidth < 860 ? $('#panel') : null].filter(Boolean).map((el) => mr.bottom - el.getBoundingClientRect().top);
+    const t = Math.max(24, ...atas.filter((v) => v > 0 && v < mr.height / 2)) + 16;
+    const b = Math.max(24, ...bawah.filter((v) => v > 0 && v < mr.height * 0.75)) + 16;
+    return { paddingTopLeft: [24, t], paddingBottomRight: [24, b] };
+  }
   const lineLayer = L.layerGroup().addTo(map);
   function select(id, { fly = true } = {}) {
     state.selected = id;
@@ -181,16 +220,18 @@
     const f = FAC.find((x) => x.id === id);
     if (!f) return;
     const c = CAT[f.cat];
-    L.polyline([D.CENTER, [f.lat, f.lng]], { color: '#0b1d24', weight: 5, opacity: 0.18, interactive: false }).addTo(lineLayer);
-    L.polyline([D.CENTER, [f.lat, f.lng]], { color: c.color, weight: 3, dashArray: '8 7', interactive: false }).addTo(lineLayer);
-    const mid = [(D.CENTER[0] + f.lat) / 2, (D.CENTER[1] + f.lng) / 2];
-    L.marker(mid, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'dist-label', iconSize: null, html: `<b>${fmtDist(f.garis)}</b><span>garis lurus</span>` }) }).addTo(lineLayer);
+    const pts = JALAN && f.simpul !== null ? JALAN.jalur(f.simpul, [f.lat, f.lng]) : [D.CENTER, [f.lat, f.lng]];
+    L.polyline(pts, { color: '#0b1d24', weight: 7, opacity: 0.2, interactive: false, lineJoin: 'round' }).addTo(lineLayer);
+    const garisRute = L.polyline(pts, { color: c.color, weight: 4, interactive: false, lineJoin: 'round', ...(JALAN ? {} : { dashArray: '8 7' }) }).addTo(lineLayer);
+    // label jarak di tengah rute (setengah panjang lintasan)
+    let sisa = f.jarak / 2, mid = pts[pts.length >> 1];
+    for (let k = 1; k < pts.length; k++) { const d = haversine(pts[k - 1], pts[k]); if (d >= sisa) { const t = d ? sisa / d : 0; mid = [pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * t, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * t]; break; } sisa -= d; }
+    L.marker(mid, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'dist-label', iconSize: null, html: `<b>${fmtDist(f.jarak)}</b><span>${VIA}</span>` }) }).addTo(lineLayer);
     drawFacilities();
-    if (fly) map.flyToBounds(L.latLngBounds([D.CENTER, [f.lat, f.lng]]).pad(0.35), { duration: reduceMotion ? 0 : 0.6, maxZoom: 16 });
+    if (fly) map.flyToBounds(garisRute.getBounds().extend(D.CENTER).pad(0.15), { duration: reduceMotion ? 0 : 0.6, maxZoom: 16, ...ruangPeta() });
     $$('[data-fac]').forEach((el) => el.classList.toggle('is-selected', el.dataset.fac === id));
     const row = $(`#nearest [data-fac="${id}"]`) || $(`#all-list [data-fac="${id}"]`);
     if (row && !fly) row.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
-    toast(`${f.nama}: ${fmtDist(f.garis)} garis lurus dari Vazza Living`);
   }
   function clearSelection() { state.selected = null; lineLayer.clearLayers(); $$('[data-fac].is-selected').forEach((el) => el.classList.remove('is-selected')); drawFacilities(); }
   map.on('click', clearSelection);
@@ -409,7 +450,7 @@
   });
   function fitRing() {
     const b = L.latLng(D.CENTER).toBounds(state.ring * 2.15);
-    map.flyToBounds(b, { duration: reduceMotion ? 0 : 0.6, paddingTopLeft: [0, 40], paddingBottomRight: innerWidth < 860 ? [0, innerHeight * 0.32] : [0, 40] });
+    map.flyToBounds(b, { duration: reduceMotion ? 0 : 0.6, ...ruangPeta() });
   }
   function setRing(m) {
     state.ring = m;
@@ -439,7 +480,7 @@
   // ======================================================
   const ringLabel = () => fmtDist(state.ring);
   function summarySentence() {
-    const inR = FAC.filter((f) => f.garis <= state.ring);
+    const inR = FAC.filter((f) => f.jarak <= state.ring);
     const n = (cat) => inR.filter((f) => f.cat === cat).length;
     const bits = [];
     if (n('pendidikan')) bits.push(`${n('pendidikan')} fasilitas pendidikan`);
@@ -449,8 +490,8 @@
     if (n('layanan')) bits.push(`${n('layanan')} kantor layanan publik`);
     const list = bits.length > 1 ? `${bits.slice(0, -1).join(', ')}, dan ${bits.at(-1)}` : bits[0] || 'belum ada fasilitas yang tercatat';
     const tr = NEAREST.transportasi, ks = NEAREST.kesehatan;
-    const near = [tr && `${tr.type.toLowerCase()} terdekat sekitar ${fmtDist(tr.garis)}`, ks && `${ks.type.toLowerCase()} terdekat sekitar ${fmtDist(ks.garis)}`].filter(Boolean);
-    return `Dalam radius ${ringLabel()} dari Vazza Living terdapat ${inR.length} fasilitas publik, di antaranya ${list}.${near.length ? ` Diukur garis lurus, ${near.join(' dan ')}.` : ''}`;
+    const near = [tr && `${tr.type.toLowerCase()} terdekat sekitar ${fmtDist(tr.jarak)}`, ks && `${ks.type.toLowerCase()} terdekat sekitar ${fmtDist(ks.jarak)}`].filter(Boolean);
+    return `Dalam radius ${ringLabel()} dari Vazza Living terdapat ${inR.length} fasilitas publik, di antaranya ${list}.${near.length ? ` Diukur ${VIA}, ${near.join(' dan ')}.` : ''}`;
   }
 
   function renderPanel() {
@@ -465,12 +506,12 @@
       return `<li><button type="button" class="near" data-fac="${f.id}" style="--c:${c.color}">
         <span class="near__icon">${icon(c.icon, 18)}</span>
         <span class="near__txt"><small>${esc(c.label)}</small><b>${esc(f.nama)}</b></span>
-        <span class="near__num"><b>${fmtDist(f.garis)}</b><small>${f.garis <= state.ring ? 'di dalam radius' : 'di luar radius'}</small></span>
+        <span class="near__num"><b>${fmtDist(f.jarak)}</b><small>${f.jarak <= state.ring ? 'di dalam radius' : 'di luar radius'}</small></span>
       </button></li>`;
     }).join('');
 
     // jumlah per kategori dalam radius
-    const counts = D.CATEGORIES.map((c) => ({ c, n: FAC.filter((f) => f.cat === c.id && f.garis <= state.ring).length }));
+    const counts = D.CATEGORIES.map((c) => ({ c, n: FAC.filter((f) => f.cat === c.id && f.jarak <= state.ring).length }));
     const max = Math.max(1, ...counts.map((x) => x.n));
     $('#bars').innerHTML = counts.sort((a, b) => b.n - a.n).map(({ c, n }) => `<li class="${state.cats.has(c.id) ? '' : 'is-dim'}">
       <span class="bars__label">${esc(c.label)}</span>
@@ -478,18 +519,20 @@
       <b>${n}</b></li>`).join('');
 
     // daftar lengkap
-    let list = FAC.filter((f) => state.cats.has(f.cat) && f.garis <= state.ring);
+    let list = FAC.filter((f) => state.cats.has(f.cat) && f.jarak <= state.ring);
     if (state.sort === 'name') list = [...list].sort((a, b) => a.nama.localeCompare(b.nama, 'id', { numeric: true }));
     $('#all-count').textContent = `(${list.length})`;
     $('#all-list').innerHTML = list.slice(0, state.shown).map((f) => `<li><button type="button" data-fac="${f.id}" class="${state.selected === f.id ? 'is-selected' : ''}">
-      <i style="background:${CAT[f.cat].color}"></i><span>${esc(f.nama)}</span><b>${fmtDist(f.garis)}</b></button></li>`).join('') ||
+      <i style="background:${CAT[f.cat].color}"></i><span>${esc(f.nama)}</span><b>${fmtDist(f.jarak)}</b></button></li>`).join('') ||
       '<li class="empty">Belum ada fasilitas pada kategori ini di radius terpilih. Coba radius yang lebih besar.</li>';
     $('#btn-more').hidden = list.length <= state.shown;
     $$('#nearest [data-fac]').forEach((el) => el.classList.toggle('is-selected', el.dataset.fac === state.selected));
   }
   $('#panel').addEventListener('click', (e) => {
     const b = e.target.closest('[data-fac]');
-    if (b) { select(b.dataset.fac); if (innerWidth < 860) setSheet('peek'); }
+    if (!b) return;
+    // di HP lembar bawah diturunkan dulu, baru peta diarahkan ke rute supaya rute tidak tertutup lembar
+    if (innerWidth < 860 && sheet !== 'peek') { setSheet('peek'); setTimeout(() => select(b.dataset.fac), 320); } else select(b.dataset.fac);
   });
   $('#all-sort').addEventListener('change', (e) => { state.sort = e.target.value; renderPanel(); });
   $('#btn-more').addEventListener('click', () => { state.shown += 12; renderPanel(); });
@@ -506,7 +549,7 @@
     const t = norm(q.value.trim());
     if (!t) { qList.hidden = true; return; }
     const hits = FAC.filter((f) => norm(`${f.nama} ${f.type} ${CAT[f.cat].label}`).includes(t)).slice(0, 7);
-    qList.innerHTML = hits.map((f) => `<li role="option"><button type="button" data-q="${f.id}"><i style="background:${CAT[f.cat].color}"></i>${esc(f.nama)}<small>${fmtDist(f.garis)}</small></button></li>`).join('') || '<li class="empty">Tidak ditemukan</li>';
+    qList.innerHTML = hits.map((f) => `<li role="option"><button type="button" data-q="${f.id}"><i style="background:${CAT[f.cat].color}"></i>${esc(f.nama)}<small>${fmtDist(f.jarak)}</small></button></li>`).join('') || '<li class="empty">Tidak ditemukan</li>';
     qList.hidden = false;
   });
   q.addEventListener('keydown', (e) => {
@@ -518,7 +561,7 @@
     const b = e.target.closest('[data-q]'); if (!b) return;
     const f = FAC.find((x) => x.id === b.dataset.q);
     if (!state.cats.has(f.cat)) { state.cats = new Set(D.CATEGORIES.map((c) => c.id)); $$('[data-cat]', chips).forEach((x) => { x.setAttribute('aria-pressed', 'true'); x.classList.remove('is-dim'); }); }
-    if (f.garis > state.ring) setRing(state.rings.find((m) => m >= f.garis) || state.rings.at(-1));
+    if (f.jarak > state.ring) setRing(state.rings.find((m) => m >= f.jarak) || state.rings.at(-1));
     qList.hidden = true; q.value = f.nama;
     openTab('fasilitas'); renderPanel(); select(f.id);
   });

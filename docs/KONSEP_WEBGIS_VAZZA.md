@@ -215,7 +215,8 @@ Sudah diputuskan:
 - Vazza Living dikelola PT Jaya Real Property.
 - Foto, denah, logo, dan brosur JRP **boleh dipakai** karena web ini output magang di JRP.
 - **Cincin radius bisa diatur pengguna** (bawaan 500 m, 1 km, 2 km, 5 km, aktif 2 km, maksimal 5 cincin, 100 m sampai 5 km). Pengaturan disimpan di peramban.
-- Jarak yang dipakai **garis lurus saja** (haversine). Jarak tempuh lewat jalan dan waktu tempuh tidak ditampilkan.
+- Jarak yang dipakai **jarak lewat jalan**: graf berarah dari jaringan jalan kendaraan OSM radius 7 km, rute terpendek dengan algoritma Dijkstra (jalan satu arah dihormati), dihitung sekali oleh `scripts/ambil-jalan.js`. Waktu tempuh tidak ditampilkan. Rute ke fasilitas yang dipilih digambar mengikuti jalan.
+- Tipe unit yang ditampilkan **hanya Pearl** (spesifikasi dan denah dari brosur resmi).
 - Lapisan dan kartu **nilai tanah (ZNT) tidak dipakai**. Grid harga Bintaro juga tidak dibawa ke web ini.
 - Kategori fasilitas publik ditambah **Bank & ATM** dan **SPBU**, jadi 9 kategori.
 - Nada web adalah **alat analisis, bukan iklan**: tidak ada tombol sales, jadwal kunjungan, atau harga. Gantinya dialog "Tentang & metode" berisi tujuan, metode, sumber data, batasan, dan keterangan output magang.

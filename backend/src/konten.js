@@ -22,18 +22,15 @@ const DEFAULT_KONTEN = {
     foto: 'assets/pearl-fasad.webp',
     keterangan_foto: 'Simulasi fasad · tipe Pearl',
   },
-  unit_label: 'perlu verifikasi JRP',
-  unit_catatan: 'Spesifikasi Pearl dari brosur resmi, tipe lain dari listing publik. Harga tidak ditampilkan karena di luar cakupan analisis.',
+  unit_label: 'brosur resmi',
+  unit_catatan: 'Spesifikasi dari brosur resmi PT Jaya Real Property. Harga tidak ditampilkan karena di luar cakupan analisis.',
   unit: [
     { nama: 'Pearl', lt: 60, lb: 69, kt: 2, km: 2, carport: 1, lantai: 2, dimensi: '5 x 12', denah: 'assets/pearl-denah.png',
       ruang: ['Lantai 1: carport, ruang tamu, ruang makan, dapur, kamar mandi, taman belakang', 'Lantai 2: 2 kamar tidur, kamar mandi, area terbuka di atas carport'] },
-    { nama: 'Ruby', lt: 72, lb: 83, kt: 3, km: 2, carport: null, lantai: null, dimensi: null, denah: null, ruang: [] },
-    { nama: 'Jewell', lt: 85, lb: 112, kt: 3, km: 3, carport: null, lantai: null, dimensi: null, denah: null, ruang: [] },
-    { nama: 'Sapphire', lt: 90, lb: 112, kt: 3, km: 3, carport: null, lantai: null, dimensi: null, denah: null, ruang: [] },
   ],
   brosur: {
     gambar: 'assets/brosur-lokasi.webp',
-    catatan: 'Foto dan peta dari materi pemasaran PT Jaya Real Property. Titik koordinatnya masuk ke peta setelah diverifikasi.',
+    catatan: 'Foto dan peta dari materi pemasaran PT Jaya Real Property.',
     tempat: [
       { nama: 'Shuttle Bus Graha Raya', kategori: 'transportasi', foto: 'assets/fasilitas/shuttle-graha-raya.webp' },
       { nama: 'Tol Simpang Susun Parigi', kategori: 'transportasi', foto: 'assets/fasilitas/tol-simpang-susun-parigi.webp' },
@@ -51,7 +48,7 @@ const DEFAULT_KONTEN = {
   },
   tentang: {
     tujuan: 'Memetakan seberapa dekat fasilitas publik dari Vazza Living at Graha Raya, sehingga keterjangkauan lokasi bisa dibaca dengan angka dan peta, bukan sekadar klaim.',
-    batasan: 'Jarak garis lurus selalu lebih pendek dari jarak tempuh di jalan. Fasilitas berasal dari OpenStreetMap dan survei lapangan, sehingga tempat yang belum dipetakan bisa saja tidak muncul.',
+    batasan: 'Jarak dihitung lewat jaringan jalan OpenStreetMap memakai rute terpendek untuk kendaraan, dengan jalan satu arah ikut diperhitungkan. Fasilitas berasal dari OpenStreetMap dan survei lapangan.',
   },
 };
 
@@ -130,9 +127,32 @@ async function cleanKonten(b, old) {
   return out;
 }
 
+/** Konten tersimpan dari versi awal masih memuat teks bawaan lama: diganti teks bawaan baru (isian admin sendiri tidak disentuh). */
+const LAMA = {
+  unit_label: 'perlu verifikasi JRP',
+  unit_catatan: 'Spesifikasi Pearl dari brosur resmi, tipe lain dari listing publik. Harga tidak ditampilkan karena di luar cakupan analisis.',
+  brosur_catatan: 'Foto dan peta dari materi pemasaran PT Jaya Real Property. Titik koordinatnya masuk ke peta setelah diverifikasi.',
+  batasan: 'Jarak garis lurus selalu lebih pendek dari jarak tempuh di jalan. Fasilitas berasal dari OpenStreetMap dan survei lapangan, sehingga tempat yang belum dipetakan bisa saja tidak muncul.',
+  unit: { Ruby: [72, 83], Jewell: [85, 112], Sapphire: [90, 112] },
+};
+function perbaruiTeksLama(k) {
+  const out = { ...k };
+  if (out.unit_label === LAMA.unit_label) out.unit_label = DEFAULT_KONTEN.unit_label;
+  if (out.unit_catatan === LAMA.unit_catatan) out.unit_catatan = DEFAULT_KONTEN.unit_catatan;
+  if (out.brosur && out.brosur.catatan === LAMA.brosur_catatan) out.brosur = { ...out.brosur, catatan: DEFAULT_KONTEN.brosur.catatan };
+  if (out.tentang && out.tentang.batasan === LAMA.batasan) out.tentang = { ...out.tentang, batasan: DEFAULT_KONTEN.tentang.batasan };
+  if (Array.isArray(out.unit)) {
+    out.unit = out.unit.filter((u) => {
+      const l = LAMA.unit[u.nama];
+      return !(l && u.lt === l[0] && u.lb === l[1] && !u.denah && !(u.ruang || []).length);
+    });
+  }
+  return out;
+}
+
 async function getKonten() {
   const k = await db().getSetting(KEY);
-  return k ? { ...DEFAULT_KONTEN, ...k } : DEFAULT_KONTEN;
+  return k ? perbaruiTeksLama({ ...DEFAULT_KONTEN, ...k }) : DEFAULT_KONTEN;
 }
 
 async function updateKonten(body) {
