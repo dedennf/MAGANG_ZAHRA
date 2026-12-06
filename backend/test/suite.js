@@ -206,10 +206,11 @@ test('Vazza: data awal dari file OSM, pengaturan, dan CRUD fasilitas survei', as
   assert.deepEqual(Object.keys(f0).sort(), ['cat', 'id', 'lat', 'lng', 'nama', 'sumber', 'terverifikasi', 'type']);
 
   assert.equal((await call('GET', '/api/admin/vazza', undefined)).status, 200);
-  // demografi: angka ribuan ditulis dengan titik
-  const set = await call('PUT', '/api/admin/vazza', { demografi: { penduduk: '48.120', kepadatan: '9.650', tahun: '2024', sumber: 'BPS' } });
+  // wilayah bisa diubah, data demografi tidak disimpan lagi
+  const set = await call('PUT', '/api/admin/vazza', { wilayah: { kota: 'Tangerang Selatan', kecamatan: 'Pondok Aren', kelurahan: 'Pondok Kacang Barat', sumber: 'BPS' }, demografi: { penduduk: '48.120' } });
   assert.equal(set.status, 200, JSON.stringify(set.body));
-  assert.equal(set.body.demografi.penduduk, 48120);
+  assert.equal(set.body.wilayah.sumber, 'BPS');
+  assert.equal(set.body.demografi, undefined);
   assert.equal(set.body.pusat.lng, 106.684198, 'titik pusat tetap');
   assert.equal((await call('PUT', '/api/admin/vazza', { pusat: { lat: '-95' } })).status, 400);
 
@@ -227,7 +228,7 @@ test('Vazza: data awal dari file OSM, pengaturan, dan CRUD fasilitas survei', as
   const pub2 = await call('GET', '/api/vazza');
   assert.ok(!pub2.body.fasilitas.some((f) => f.id === add.body.id), 'yang disembunyikan tidak tampil di publik');
   assert.equal(pub2.body.fasilitas.find((f) => f.id === f0.id).nama, 'Nama Hasil Survei');
-  assert.equal(pub2.body.pengaturan.demografi.penduduk, 48120);
+  assert.equal(pub2.body.pengaturan.demografi, undefined);
   assert.equal((await call('DELETE', `/api/admin/vazza/fasilitas/${add.body.id}`)).status, 200);
   assert.equal((await call('DELETE', `/api/admin/vazza/fasilitas/${add.body.id}`)).status, 404);
 });
@@ -279,6 +280,7 @@ test('inaRISK: data bawaan tampil, simpan cuplikan dari admin, data rusak ditola
   const ir = require('../../frontend/js/inarisk-ambil.js');
   const awal = (await call('GET', '/api/vazza')).body.inarisk;
   assert.ok(awal && awal.grid && awal.cadangan, 'cuplikan bawaan dari frontend/js/inarisk.js');
+  assert.ok(typeof awal.grid.lapisan.banjir === 'string', 'bentuk lama (grid.kelas) diubah ke grid.lapisan');
   const pusat = (await call('GET', '/api/admin/vazza')).body.pengaturan.pusat;
 
   // ambil dari server BNPB tiruan: banjir 0,2 / 0,5 / 0,9 / NoData bergantian, bahaya lain 0,333333343, satu jenis gagal
@@ -301,19 +303,21 @@ test('inaRISK: data bawaan tampil, simpan cuplikan dari admin, data rusak ditola
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const pub = (await call('GET', '/api/vazza')).body.inarisk;
   assert.ok(!pub.cadangan);
-  assert.equal(pub.grid.kelas, data.grid.kelas);
+  assert.equal(pub.grid.lapisan.banjir, data.grid.lapisan.banjir);
+  assert.equal(pub.grid.lapisan.gempabumi, undefined, 'grid yang gagal tidak ikut');
+  assert.ok(pub.grid.lapisan.kekeringan, 'jenis bahaya lain ikut jadi lapisan');
   const hit = {};
-  for (const ch of pub.grid.kelas) if (ch !== ' ') hit[ch] = (hit[ch] || 0) + 1;
+  for (const ch of pub.grid.lapisan.banjir) if (ch !== ' ') hit[ch] = (hit[ch] || 0) + 1;
   assert.ok(hit['0'] && hit['1'] && hit['2'] && hit['3'], JSON.stringify(hit));
 
   // data rusak ditolak, data tersimpan tidak berubah
   const rusak = (ubah) => { const d = structuredClone(data); ubah(d); return call('PUT', '/api/admin/vazza/inarisk', d); };
-  assert.equal((await rusak((d) => { d.grid.kelas = d.grid.kelas.slice(1); })).status, 400);
-  assert.equal((await rusak((d) => { d.grid.kelas = 'x' + d.grid.kelas.slice(1); })).status, 400);
+  assert.equal((await rusak((d) => { d.grid.lapisan.banjir = d.grid.lapisan.banjir.slice(1); })).status, 400);
+  assert.equal((await rusak((d) => { d.grid.lapisan.banjir = 'x' + d.grid.lapisan.banjir.slice(1); })).status, 400);
   assert.equal((await rusak((d) => { d.titik[2].nilai = 7; })).status, 400);
   assert.equal((await rusak((d) => { d.pusat = [-6.3, 106.7]; })).status, 400, 'titik pusat lain');
   assert.equal((await rusak((d) => { d.radius_m = 9000; })).status, 400);
-  assert.equal((await call('GET', '/api/vazza')).body.inarisk.grid.kelas, data.grid.kelas);
+  assert.equal((await call('GET', '/api/vazza')).body.inarisk.grid.lapisan.banjir, data.grid.lapisan.banjir);
 
   // server BNPB mati: pesan jelas
   await assert.rejects(ir.ambil({ center: [pusat.lat, pusat.lng], radius: 1000, fetchImpl: async () => new Response('x', { status: 522 }), tries: 1 }), /inaRISK BNPB sedang tidak bisa dihubungi/);

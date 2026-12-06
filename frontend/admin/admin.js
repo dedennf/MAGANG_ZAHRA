@@ -509,10 +509,9 @@
     vz.set = d.pengaturan; vz.all = d.fasilitas;
     vz.pusat = [d.pengaturan.pusat.lat, d.pengaturan.pusat.lng];
     renderInarisk(d.inarisk);
-    const s = d.pengaturan, w = s.wilayah || {}, g = s.demografi || {};
+    const s = d.pengaturan, w = s.wilayah || {};
     const val = { nama: s.nama, lat: s.pusat.lat, lng: s.pusat.lng, kota: w.kota, kecamatan: w.kecamatan, kelurahan: w.kelurahan, sumber_wilayah: w.sumber,
-      penduduk: g.penduduk != null ? Number(g.penduduk).toLocaleString('id-ID') : '', kepadatan: g.kepadatan != null ? Number(g.kepadatan).toLocaleString('id-ID') : '',
-      usia_produktif: g.usia_produktif, tahun: g.tahun, sumber_demografi: g.sumber, radius_osm: s.radius_osm };
+      radius_osm: s.radius_osm };
     Object.entries(val).forEach(([k, v]) => { formV[k].value = v ?? ''; });
     if (!pickerV) {
       pickerV = makePicker($('#vazza-picker'), (lat, lng) => { formV.lat.value = r6(lat); formV.lng.value = r6(lng); });
@@ -537,7 +536,6 @@
       await api('PUT', '/vazza', {
         nama: f.nama, pusat: { lat: f.lat, lng: f.lng }, radius_osm: f.radius_osm,
         wilayah: { kota: f.kota, kecamatan: f.kecamatan, kelurahan: f.kelurahan, sumber: f.sumber_wilayah },
-        demografi: { penduduk: f.penduduk, kepadatan: f.kepadatan, usia_produktif: f.usia_produktif, tahun: f.tahun, sumber: f.sumber_demografi },
       });
       toast('Lokasi dan wilayah disimpan.');
       loadVazza();
@@ -636,7 +634,7 @@
     if (!ir) { $('#ir-status').textContent = 'Belum ada data. Tekan "Perbarui dari inaRISK".'; $('#ir-list').innerHTML = ''; return; }
     const tgl = new Date(`${ir.diambil}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
     const geser = vz.pusat && ir.pusat && (Math.abs(ir.pusat[0] - vz.pusat[0]) > 1e-5 || Math.abs(ir.pusat[1] - vz.pusat[1]) > 1e-5);
-    $('#ir-status').innerHTML = `Diambil ${esc(tgl)}${ir.cadangan ? ' (data bawaan, belum pernah diperbarui dari admin)' : ''}, grid ${ir.step_m} m dalam radius ${ir.radius_m / 1000} km.`
+    $('#ir-status').innerHTML = `Diambil ${esc(tgl)}${ir.cadangan ? ' (data bawaan, belum pernah diperbarui dari admin)' : ''}, grid ${ir.step_m} m dalam radius ${ir.radius_m / 1000} km, ${(ir.lapisan || []).length} lapisan peta (${(ir.titik || []).filter((t) => (ir.lapisan || []).includes(t.id)).map((t) => esc(t.label.toLowerCase())).join(', ')}).`
       + (geser ? ' <span class="osm-status--err">Titik pusat sudah berubah, perbarui data ini.</span>' : '');
     $('#ir-list').innerHTML = (ir.titik || []).map((t) => `<li><span>${esc(t.label)}</span><span class="badge ${t.kelas === null ? 'badge--off' : `badge--ir${t.kelas}`}">${t.kelas === null ? 'gagal diambil' : IR_KELAS[t.kelas]}${t.nilai !== null && t.nilai !== undefined ? ` (${String(t.nilai).replace('.', ',')})` : ''}</span></li>`).join('');
   }
@@ -648,7 +646,7 @@
     try {
       const radius = Math.min(Number(vz.set?.radius_osm) || 5000, 5000);
       const data = await window.InaRISK.ambil({
-        center: vz.pusat, radius, step: 100, tries: 6, timeoutMs: 30000, paralel: 2,
+        center: vz.pusat, radius, step: 100, tries: 6, timeoutMs: 30000, paralel: 3,
         onProgress: (a, b) => status(`Mengambil data dari server inaRISK BNPB... ${Math.round((a / b) * 100)}%`),
       });
       status('Menyimpan...');

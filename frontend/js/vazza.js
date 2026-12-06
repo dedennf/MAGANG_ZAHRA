@@ -55,23 +55,6 @@
   const LIM = D.RING_LIMIT;
 
   // teks sumber mengikuti data yang sedang dipakai (OSM asli atau contoh)
-  // kartu demografi dari pengaturan admin (bila server tersedia)
-  if (D.WILAYAH || D.DEMOGRAFI) {
-    const w = D.WILAYAH || {}, g = D.DEMOGRAFI || {};
-    const angka = (v, s = '') => (v || v === 0 ? `${Number(v).toLocaleString('id-ID')}${s}` : '<span class="muted">menunggu data BPS</span>');
-    const t = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const rows = [
-      ['Kota', w.kota && t(w.kota)], ['Kecamatan', w.kecamatan && t(w.kecamatan)], ['Kelurahan', w.kelurahan && t(w.kelurahan)],
-      ['Jumlah penduduk kelurahan', angka(g.penduduk, ' jiwa')], ['Kepadatan', angka(g.kepadatan, ' jiwa/km²')],
-      g.usia_produktif != null && ['Usia produktif (15 sampai 64)', `${Number(g.usia_produktif).toLocaleString('id-ID')}%`],
-    ].filter((r) => r && r[1]);
-    document.getElementById('demografi').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
-    const lengkap = g.penduduk != null && g.kepadatan != null;
-    document.getElementById('demografi-tag').textContent = lengkap ? (g.tahun ? `data ${g.tahun}` : 'tersedia') : 'belum lengkap';
-    document.getElementById('demografi-tag').classList.toggle('tag--ok', lengkap);
-    document.getElementById('demografi-note').textContent = [w.sumber && `Wilayah: ${w.sumber}.`, g.sumber && `Penduduk: ${g.sumber}${g.tahun ? ` (${g.tahun})` : ''}.`].filter(Boolean).join(' ');
-  }
-
   const SRC = D.SUMBER_FASILITAS;
   if (SRC) {
     const tgl = new Date(`${SRC.diambil}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -103,7 +86,6 @@
   // Peta dasar gratis tanpa API key. Syarat pakai: atribusi tampil di pojok peta.
   const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
   const BASEMAPS = {
-    terang: { label: 'Terang', layers: [{ url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', sub: 'abcd', max: 20 }], attr: '© OpenStreetMap contributors © CARTO' },
     polos: { label: 'Polos', layers: [{ url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', sub: 'abcd', max: 20 }], attr: '© OpenStreetMap contributors © CARTO' },
     osm: { label: 'OSM', layers: [{ url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max: 19 }], attr: '© OpenStreetMap contributors' },
     citra: { label: 'Citra satelit', layers: [{ url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, max: 19 }], attr: 'Citra © Esri, Maxar, Earthstar Geographics' },
@@ -113,7 +95,6 @@
       { url: `${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`, max: 19 },
     ], attr: 'Citra dan label © Esri, Maxar, Earthstar Geographics' },
     topo: { label: 'Topografi', layers: [{ url: `${ESRI}/World_Topo_Map/MapServer/tile/{z}/{y}/{x}`, max: 19 }], attr: 'Peta © Esri, HERE, Garmin, © OpenStreetMap contributors' },
-    gelap: { label: 'Gelap', layers: [{ url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', sub: 'abcd', max: 20 }], attr: '© OpenStreetMap contributors © CARTO' },
   };
   // gambar pratinjau: satu tile zoom 15 tepat di lokasi Vazza
   const THUMB_Z = 15;
@@ -125,13 +106,13 @@
   const thumbUrl = (u) => u.replace('{s}', 'a').replace('{r}', '').replace('{z}', THUMB_Z).replace('{x}', TX).replace('{y}', TY);
   let base;
   function setBase(id) {
-    if (!BASEMAPS[id]) id = 'terang';
+    if (!BASEMAPS[id]) id = 'osm';
     if (base) map.removeLayer(base);
     const b = BASEMAPS[id];
     base = L.layerGroup(b.layers.map((l, i) => L.tileLayer(l.url, {
       attribution: i === 0 ? b.attr : '', subdomains: l.sub || 'abc', maxNativeZoom: l.max, maxZoom: 19, crossOrigin: true,
     }))).addTo(map);
-    document.body.dataset.base = id; // dipakai CSS supaya cincin tetap terbaca di citra dan peta gelap
+    document.body.dataset.base = id; // dipakai CSS supaya cincin tetap terbaca di atas citra
     $$('#basemaps button').forEach((x) => x.setAttribute('aria-checked', String(x.dataset.id === id)));
     try { localStorage.setItem('vazza.basemap', id); } catch (e) { /* mode privat */ }
   }
@@ -139,8 +120,8 @@
       <span class="bm__img">${b.layers.map((l) => `<img src="${thumbUrl(l.url)}" alt="" loading="lazy" decoding="async" />`).join('')}</span>
       <span class="bm__label">${b.label}</span></button>`).join('');
   $('#basemaps').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setBase(b.dataset.id); });
-  let savedBase = 'terang';
-  try { savedBase = localStorage.getItem('vazza.basemap') || 'terang'; } catch (e) { /* mode privat */ }
+  let savedBase = 'osm';
+  try { savedBase = localStorage.getItem('vazza.basemap') || 'osm'; } catch (e) { /* mode privat */ }
   setBase(savedBase);
 
   // ---------- titik Vazza ----------
@@ -207,7 +188,7 @@
   /** Ruang peta yang benar-benar terlihat: tidak tertutup baris kategori di atas, tombol radius, dan lembar bawah di HP. */
   function ruangPeta() {
     const mr = map.getContainer().getBoundingClientRect();
-    const atas = [$('#chips')].filter(Boolean).map((el) => el.getBoundingClientRect().bottom - mr.top);
+    const atas = [$('#chips'), $('#fac-info:not([hidden])')].filter(Boolean).map((el) => el.getBoundingClientRect().bottom - mr.top);
     const bawah = [$('#rings'), innerWidth < 860 ? $('#panel') : null].filter(Boolean).map((el) => mr.bottom - el.getBoundingClientRect().top);
     const t = Math.max(24, ...atas.filter((v) => v > 0 && v < mr.height / 2)) + 16;
     const b = Math.max(24, ...bawah.filter((v) => v > 0 && v < mr.height * 0.75)) + 16;
@@ -228,21 +209,53 @@
     for (let k = 1; k < pts.length; k++) { const d = haversine(pts[k - 1], pts[k]); if (d >= sisa) { const t = d ? sisa / d : 0; mid = [pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * t, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * t]; break; } sisa -= d; }
     L.marker(mid, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'dist-label', iconSize: null, html: `<b>${fmtDist(f.jarak)}</b><span>${VIA}</span>` }) }).addTo(lineLayer);
     drawFacilities();
-    if (fly) map.flyToBounds(garisRute.getBounds().extend(D.CENTER).pad(0.15), { duration: reduceMotion ? 0 : 0.6, maxZoom: 16, ...ruangPeta() });
+    tampilInfo(f);
+    const batas = garisRute.getBounds().extend(D.CENTER);
+    // klik penanda di peta: peta hanya bergeser bila rutenya tidak terlihat utuh
+    if (fly || !terlihatUtuh(batas)) map.flyToBounds(batas.pad(0.15), { duration: reduceMotion ? 0 : 0.6, maxZoom: 16, ...ruangPeta() });
     $$('[data-fac]').forEach((el) => el.classList.toggle('is-selected', el.dataset.fac === id));
     const row = $(`#nearest [data-fac="${id}"]`) || $(`#all-list [data-fac="${id}"]`);
     if (row && !fly) row.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
   }
-  function clearSelection() { state.selected = null; lineLayer.clearLayers(); $$('[data-fac].is-selected').forEach((el) => el.classList.remove('is-selected')); drawFacilities(); }
+  const SUMBER_L = { osm: 'OpenStreetMap', survei: 'survei lapangan', brosur: 'brosur JRP' };
+  const facInfo = $('#fac-info');
+  function tampilInfo(f) {
+    const c = CAT[f.cat];
+    facInfo.style.setProperty('--c', c.color);
+    facInfo.style.setProperty('--facinfo-top', `${Math.max(56, $('#chips').getBoundingClientRect().bottom - map.getContainer().getBoundingClientRect().top + 8)}px`);
+    facInfo.innerHTML = `<small>${esc(c.label)}${f.type && f.type !== c.label ? ` · ${esc(f.type)}` : ''}</small><b>${esc(f.nama)}</b>
+      <p class="facinfo__jarak"><strong>${fmtDist(f.jarak)}</strong> ${VIA} dari Vazza Living</p>
+      <p>${f.jarak <= state.ring ? 'Di dalam' : 'Di luar'} radius ${fmtDist(state.ring)}${SUMBER_L[f.sumber] ? ` · data ${SUMBER_L[f.sumber]}` : ''}</p>
+      <button type="button" class="facinfo__x" aria-label="Tutup keterangan">×</button>`;
+    facInfo.hidden = false;
+    facInfo.querySelector('.facinfo__x').addEventListener('click', (e) => { e.stopPropagation(); clearSelection(); });
+  }
+  function terlihatUtuh(b) {
+    const p = ruangPeta(), sz = map.getSize();
+    const nw = map.latLngToContainerPoint(b.getNorthWest()), se = map.latLngToContainerPoint(b.getSouthEast());
+    return nw.x >= p.paddingTopLeft[0] && nw.y >= p.paddingTopLeft[1] && se.x <= sz.x - p.paddingBottomRight[0] && se.y <= sz.y - p.paddingBottomRight[1];
+  }
+  function clearSelection() { state.selected = null; lineLayer.clearLayers(); facInfo.hidden = true; $$('[data-fac].is-selected').forEach((el) => el.classList.remove('is-selected')); drawFacilities(); }
   map.on('click', clearSelection);
 
-  // ---------- bahaya banjir inaRISK BNPB (cuplikan grid 100 m) ----------
-  const IR = D.INARISK && D.INARISK.grid ? D.INARISK : null;
+  // ---------- bahaya bencana inaRISK BNPB (cuplikan grid 100 m, satu lapisan per jenis bahaya) ----------
+  const normal = (d) => {
+    if (!d || !d.grid) return null;
+    if (d.grid.lapisan) return d;
+    const { kelas, ...g } = d.grid;
+    return { ...d, grid: { ...g, lapisan: typeof kelas === 'string' ? { banjir: kelas } : {} } };
+  };
+  const IR = normal(D.INARISK);
   const RISK_C = { 0: '#cbd5e1', 1: '#38a169', 2: '#f2b632', 3: '#d64545' };
   const RISK_L = ['Tidak terpetakan', 'Rendah', 'Sedang', 'Tinggi'];
-  let floodLayer = L.layerGroup();
-  if (IR) {
-    const { sisi, dlat, dlng, kelas } = IR.grid;
+  const JENIS = IR ? (IR.titik || []).map((t) => ({ id: t.id, label: t.label })).filter((j) => typeof IR.grid.lapisan[j.id] === 'string') : [];
+  const terpetakan = (id) => /[123]/.test(IR.grid.lapisan[id] || '');
+  state.bahaya = (JENIS.find((j) => j.id === 'banjir') || JENIS[0] || {}).id || null;
+  const hazardLayer = L.layerGroup();
+  const overlayCache = {};
+  function overlay(id) {
+    if (overlayCache[id]) return overlayCache[id];
+    const { sisi, dlat, dlng } = IR.grid, kelas = IR.grid.lapisan[id];
     const [la, lo] = IR.pusat, n = (sisi - 1) / 2;
     const cv = document.createElement('canvas'); cv.width = cv.height = sisi;
     const cx = cv.getContext('2d'), im = cx.createImageData(sisi, sisi);
@@ -252,14 +265,39 @@
       const [r, g, b] = rgb(RISK_C[k]); im.data.set([r, g, b, 255], i * 4);
     }
     cx.putImageData(im, 0, 0);
-    floodLayer = L.imageOverlay(cv.toDataURL(), [[la - (n + 0.5) * dlat, lo - (n + 0.5) * dlng], [la + (n + 0.5) * dlat, lo + (n + 0.5) * dlng]],
-      { opacity: 0.5, className: 'pixelated', interactive: false, alt: 'Indeks bahaya banjir inaRISK' });
+    overlayCache[id] = L.imageOverlay(cv.toDataURL(), [[la - (n + 0.5) * dlat, lo - (n + 0.5) * dlng], [la + (n + 0.5) * dlat, lo + (n + 0.5) * dlng]],
+      { opacity: 0.55, className: 'pixelated', interactive: false, alt: `Indeks bahaya ${labelBahaya(id)} inaRISK` });
+    return overlayCache[id];
   }
+  const labelBahaya = (id) => (JENIS.find((j) => j.id === id) || { label: '' }).label.toLowerCase();
+  /** Pilih jenis bahaya: dipakai lapisan peta, diagram sebaran, dan legenda sekaligus. */
+  function pilihBahaya(id) {
+    state.bahaya = id;
+    hazardLayer.clearLayers();
+    if (id) hazardLayer.addLayer(overlay(id));
+    renderBahayaOpsi(); renderRisk(); renderLegend();
+  }
+  function renderBahayaOpsi() {
+    const on = map.hasLayer(hazardLayer);
+    $('#bahaya-opsi').innerHTML = !JENIS.length ? '<p class="muted small">Data inaRISK belum tersedia.</p>'
+      : [{ id: '', label: 'Tidak ditampilkan' }, ...JENIS].map((j) => {
+        const cek = j.id ? on && state.bahaya === j.id : !on;
+        const kosong = j.id && !terpetakan(j.id);
+        return `<label class="hz${cek ? ' is-on' : ''}"><input type="radio" name="bahaya" value="${j.id}"${cek ? ' checked' : ''} /><span>${esc(j.label)}${kosong ? ' <em>(tidak terpetakan di sini)</em>' : ''}</span></label>`;
+      }).join('');
+    $('#risk-jenis').innerHTML = JENIS.map((j) => `<button type="button" role="radio" class="rj" data-bahaya="${j.id}" aria-checked="${state.bahaya === j.id}">${esc(j.label)}</button>`).join('');
+  }
+  $('#bahaya-opsi').addEventListener('change', (e) => {
+    const id = e.target.value;
+    if (id) { pilihBahaya(id); setLayer('bahaya', true); } else setLayer('bahaya', false);
+  });
+  $('#risk-jenis').addEventListener('click', (e) => { const b = e.target.closest('[data-bahaya]'); if (b) pilihBahaya(b.dataset.bahaya); });
+  renderBahayaOpsi();
   /** Persentase luas tiap kelas di dalam lingkaran radius r (meter). */
   function riskStats(r) {
     const out = [0, 0, 0, 0];
-    if (!IR) return out;
-    const { sisi, kelas } = IR.grid, n = (sisi - 1) / 2, s = IR.step_m;
+    if (!IR || !state.bahaya) return out;
+    const { sisi } = IR.grid, kelas = IR.grid.lapisan[state.bahaya], n = (sisi - 1) / 2, s = IR.step_m;
     for (let i = 0; i < kelas.length; i++) {
       const k = kelas[i]; if (k === ' ') continue;
       const dx = ((i % sisi) - n) * s, dy = (n - Math.floor(i / sisi)) * s;
@@ -269,13 +307,13 @@
   }
   const badge = (k) => (k === null || k === undefined ? '<b class="muted">gagal diambil</b>' : `<b class="lvl lvl--r${k}">${RISK_L[k]}</b>`);
   function renderRisk() {
-    if (!IR) {
+    if (!IR || !JENIS.length) {
       $('#risk-titik').innerHTML = '<li><span>Data inaRISK belum tersedia</span></li>';
-      ['#risk-bar', '#risk-legend', '.risk-sub'].forEach((s) => { $(s).hidden = true; });
+      ['#risk-bar', '#risk-legend', '.risk-sub', '#risk-jenis', '[data-toggle-layer="bahaya"]'].forEach((s) => { $(s).hidden = true; });
       $('#risk-tag').textContent = 'belum ada data';
       return;
     }
-    $('#risk-titik').innerHTML = (IR.titik || []).map((t) => `<li><span>${esc(t.label)}${t.nilai !== null && t.nilai !== undefined ? ` <small class="muted">indeks ${t.nilai.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</small>` : ''}</span>${badge(t.kelas)}</li>`).join('');
+    $('#risk-titik').innerHTML = (IR.titik || []).map((t) => `<li class="${t.id === state.bahaya ? 'is-on' : ''}"><span>${esc(t.label)}${t.nilai !== null && t.nilai !== undefined ? ` <small class="muted">indeks ${t.nilai.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</small>` : ''}</span>${badge(t.kelas)}</li>`).join('');
     const r = Math.min(state.ring, IR.radius_m);
     $('#risk-r').textContent = fmtDist(r) + (state.ring > IR.radius_m ? ' (batas data)' : '');
     const c = riskStats(r), tot = c.reduce((a, b) => a + b, 0) || 1;
@@ -286,15 +324,15 @@
     $('#risk-legend').innerHTML = urut.map((k) => `<li><i style="background:${RISK_C[k]}"></i>${RISK_L[k]}<b>${nf.format(pct(c[k]))}%</b></li>`).join('');
     const tgl = new Date(`${IR.diambil}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
     $('#risk-tag').textContent = `inaRISK, ${tgl}`;
-    $('#risk-note').textContent = `Sumber: indeks bahaya inaRISK BNPB, sel ${IR.step_m} m, diambil ${tgl}${IR.cadangan ? ' (data bawaan)' : ''}. Kelas mengikuti Kajian Risiko Bencana BNPB: rendah 0 sampai 0,333, sedang 0,334 sampai 0,666, tinggi 0,667 sampai 1. Persentase dihitung dari jumlah sel di dalam radius. Indeks menggambarkan potensi bahaya di tingkat kawasan, bukan kepastian genangan di tiap rumah.`;
+    $('#risk-note').textContent = `Sumber: indeks bahaya inaRISK BNPB, sel ${IR.step_m} m, diambil ${tgl}${IR.cadangan ? ' (data bawaan)' : ''}. Kelas mengikuti Kajian Risiko Bencana BNPB: rendah 0 sampai 0,333, sedang 0,334 sampai 0,666, tinggi 0,667 sampai 1. Persentase dihitung dari jumlah sel di dalam radius. Indeks menggambarkan potensi bahaya di tingkat kawasan.`;
   }
-  const LAYERS = { fasilitas: facLayer, cincin: ringLayer, banjir: floodLayer };
+  const LAYERS = { fasilitas: facLayer, cincin: ringLayer, bahaya: hazardLayer };
   function setLayer(id, on) {
     const lyr = LAYERS[id];
     if (on) lyr.addTo(map); else map.removeLayer(lyr);
     const cb = $(`[data-layer="${id}"]`); if (cb) cb.checked = on;
     $$(`[data-toggle-layer="${id}"]`).forEach((b) => { b.textContent = b.textContent.replace(/^(Tampilkan|Sembunyikan)/, on ? 'Sembunyikan' : 'Tampilkan'); b.setAttribute('aria-pressed', String(on)); });
-    if (id === 'banjir' && on && lyr.bringToBack) lyr.bringToBack();
+    if (id === 'bahaya') { if (on && state.bahaya && !hazardLayer.getLayers().length) hazardLayer.addLayer(overlay(state.bahaya)); renderBahayaOpsi(); }
     renderLegend();
   }
   $$('[data-layer]').forEach((cb) => cb.addEventListener('change', () => setLayer(cb.dataset.layer, cb.checked)));
@@ -306,7 +344,7 @@
   }));
   function renderLegend() {
     const parts = [];
-    if (map.hasLayer(floodLayer)) parts.push(`<h4>Bahaya banjir <em>inaRISK BNPB</em></h4><div class="lg-row">${[1, 2, 3].map((k) => `<span><i style="background:${RISK_C[k]}"></i>${RISK_L[k]}</span>`).join('')}</div>`);
+    if (map.hasLayer(hazardLayer) && state.bahaya) parts.push(`<h4>Bahaya ${esc(labelBahaya(state.bahaya))} <em>inaRISK BNPB</em></h4><div class="lg-row">${[1, 2, 3].map((k) => `<span><i style="background:${RISK_C[k]}"></i>${RISK_L[k]}</span>`).join('')}</div>`);
     const dem = RAS.dem;
     if (dem && map.hasLayer(dem.layer) && dem.meta.legenda) {
       const lg = dem.meta.legenda;
@@ -388,41 +426,6 @@
       setRaster(jenis, { layer: makeRasterLayer(r, url), meta: r, lokal: false, url });
     });
   }).catch(() => {});
-
-  // pratinjau GeoTIFF langsung dari komputer
-  const tiffInput = $('#tiff-input');
-  let tiffBusy = false;
-  async function openTiff(file) {
-    if (tiffBusy) return;
-    if (!FotoUdara.isTiff(file)) { toast('Pilih file .tif atau .tiff hasil ekspor Metashape.'); return; }
-    tiffBusy = true;
-    openTab('lingkungan');
-    const st = $('#drone-status');
-    st.innerHTML = `<p class="drone-row is-busy">Membaca ${esc(file.name)}...</p>`;
-    try {
-      const res = await FotoUdara.read(file, { onStatus: (t) => { st.innerHTML = `<p class="drone-row is-busy">${esc(t)}</p>`; } });
-      const url = await FotoUdara.toObjectURL(res);
-      const meta = { jenis: res.jenis, format: 'image', bounds: res.bounds, legenda: res.legenda, nama: file.name, info: res.info };
-      const mid = [(res.bounds[0][0] + res.bounds[1][0]) / 2, (res.bounds[0][1] + res.bounds[1][1]) / 2];
-      const jarak = haversine(D.CENTER, mid);
-      setRaster(res.jenis, { layer: makeRasterLayer(meta, url), meta, lokal: true, url, jauh: jarak > 10000 ? jarak : 0 });
-      flyToRaster(res.jenis);
-      toast(`${res.jenis === 'dem' ? 'DEM' : 'Ortomosaik'} tampil di peta sebagai pratinjau.`);
-    } catch (err) {
-      syncRasterUI();
-      st.insertAdjacentHTML('afterbegin', `<p class="drone-row is-err"><b>${esc(file.name)} belum bisa ditampilkan.</b> ${esc(err.message)}</p>`);
-    } finally {
-      tiffBusy = false; tiffInput.value = '';
-      if (innerWidth >= 860) $('#card-drone').scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
-    }
-  }
-  $$('[data-open-tiff]').forEach((b) => b.addEventListener('click', () => tiffInput.click()));
-  tiffInput.addEventListener('change', () => { if (tiffInput.files[0]) openTiff(tiffInput.files[0]); });
-  // seret file GeoTIFF langsung ke peta
-  const mapwrap = $('.mapwrap');
-  mapwrap.addEventListener('dragover', (e) => { if ([...e.dataTransfer.items].some((i) => i.kind === 'file')) { e.preventDefault(); mapwrap.classList.add('is-drop'); } });
-  mapwrap.addEventListener('dragleave', (e) => { if (!mapwrap.contains(e.relatedTarget)) mapwrap.classList.remove('is-drop'); });
-  mapwrap.addEventListener('drop', (e) => { e.preventDefault(); mapwrap.classList.remove('is-drop'); const f = e.dataTransfer.files[0]; if (f) openTiff(f); });
 
   // ---------- panel lapisan ----------
   const btnLayers = $('#btn-layers');

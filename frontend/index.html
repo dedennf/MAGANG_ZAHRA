@@ -49,6 +49,9 @@
       <!-- filter kategori -->
       <div class="chips" id="chips" role="group" aria-label="Saring kategori fasilitas"></div>
 
+      <!-- keterangan fasilitas terpilih -->
+      <div class="facinfo" id="fac-info" role="status" aria-live="polite" hidden></div>
+
       <!-- kontrol bawah: cincin radius -->
       <div class="mapbar">
         <div class="ringbar">
@@ -88,11 +91,11 @@
         <h3>Lapisan peta</h3>
         <label class="switch"><input type="checkbox" data-layer="fasilitas" checked /><span>Fasilitas publik</span></label>
         <label class="switch"><input type="checkbox" data-layer="cincin" checked /><span>Cincin radius</span></label>
-        <label class="switch"><input type="checkbox" data-layer="banjir" /><span>Bahaya banjir <em>(inaRISK BNPB)</em></span></label>
         <label class="switch is-off" id="sw-ortho"><input type="checkbox" data-raster="ortho" disabled /><span>Foto udara drone <em data-raster-note="ortho">(belum ada data)</em></span></label>
         <label class="switch" id="sw-dem" hidden><input type="checkbox" data-raster="dem" /><span>Elevasi DEM <em data-raster-note="dem"></em></span></label>
         <label class="range" id="raster-opacity" hidden><span>Kepekatan foto udara <b id="raster-opacity-val">100%</b></span><input type="range" min="20" max="100" step="5" value="100" /></label>
-        <button class="btn btn--ghost btn--sm btn--block" type="button" data-open-tiff>Buka GeoTIFF dari komputer</button>
+        <h3>Bahaya bencana <em class="h3-sub">inaRISK BNPB</em></h3>
+        <div class="hazards" role="radiogroup" aria-label="Lapisan bahaya bencana" id="bahaya-opsi"></div>
         <h3>Peta dasar</h3>
         <div class="basemaps" role="radiogroup" aria-label="Peta dasar" id="basemaps"></div>
       </div>
@@ -183,26 +186,15 @@
 
         <!-- ---------- TAB LINGKUNGAN ---------- -->
         <section role="tabpanel" id="p-lingkungan" aria-labelledby="tab-lingkungan" hidden>
-          <div class="card">
-            <div class="card__head"><h2><span class="dot dot--teal"></span>Demografi</h2><span class="tag" id="demografi-tag">belum lengkap</span></div>
-            <dl class="kv" id="demografi">
-              <div><dt>Kota</dt><dd>Tangerang Selatan</dd></div>
-              <div><dt>Kecamatan</dt><dd>Pondok Aren</dd></div>
-              <div><dt>Kelurahan</dt><dd>Pondok Kacang Barat</dd></div>
-              <div><dt>Jumlah penduduk kelurahan</dt><dd class="muted">menunggu data BPS</dd></div>
-              <div><dt>Kepadatan</dt><dd class="muted">menunggu data BPS</dd></div>
-            </dl>
-            <p class="note" id="demografi-note">Wilayah administratif dari batas wilayah OpenStreetMap. Angka penduduk diisi dari BPS Kota Tangerang Selatan, Kecamatan Pondok Aren Dalam Angka.</p>
-          </div>
-
           <div class="card" id="card-risk">
             <div class="card__head"><h2><span class="dot dot--red"></span>Kerawanan bencana</h2><span class="tag" id="risk-tag">inaRISK BNPB</span></div>
             <p class="risk-lead">Indeks bahaya di titik Vazza Living</p>
             <ul class="risk" id="risk-titik"></ul>
-            <h3 class="risk-sub">Sebaran bahaya banjir dalam radius <b id="risk-r">2 km</b></h3>
+            <h3 class="risk-sub">Sebaran bahaya dalam radius <b id="risk-r">2 km</b></h3>
+            <div class="risk-jenis" role="radiogroup" aria-label="Jenis bahaya" id="risk-jenis"></div>
             <div class="riskbar" id="risk-bar" role="img"></div>
             <ul class="risk-legend" id="risk-legend"></ul>
-            <button class="btn btn--ghost btn--sm" type="button" data-toggle-layer="banjir">Tampilkan bahaya banjir di peta</button>
+            <button class="btn btn--ghost btn--sm" type="button" data-toggle-layer="bahaya">Tampilkan di peta</button>
             <p class="note" id="risk-note"></p>
           </div>
 
@@ -211,11 +203,9 @@
             <p>Ortomosaik dan model elevasi (DEM) kawasan Vazza Living dari pemotretan drone, diolah dengan Agisoft Metashape lalu diekspor sebagai GeoTIFF.</p>
             <div class="drone-status" id="drone-status" aria-live="polite"></div>
             <div class="drone-actions">
-              <button class="btn btn--primary btn--sm" type="button" data-open-tiff>Buka GeoTIFF dari komputer</button>
               <button class="btn btn--ghost btn--sm" type="button" id="btn-drone-show" hidden>Tampilkan di peta</button>
             </div>
-            <input type="file" id="tiff-input" accept=".tif,.tiff,image/tiff" hidden />
-            <p class="note">Pratinjau dibaca langsung di browser dan tidak tersimpan. Supaya tampil untuk semua pengunjung, unggah file yang sama lewat menu Foto Udara di halaman admin. Sistem koordinat yang didukung: WGS 84 (EPSG:4326) dan WGS 84 / UTM 48S (EPSG:32748).</p>
+            <p class="note">Data foto udara diunggah lewat menu Foto Udara di halaman admin.</p>
           </div>
         </section>
 

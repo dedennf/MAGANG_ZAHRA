@@ -10,7 +10,7 @@ Luaran kegiatan magang di PT Jaya Real Property. Isi halaman dikelola lewat hala
 - Peta fasilitas publik dari OpenStreetMap dan survei lapangan, 9 kategori, pencarian, filter kategori
 - Cincin radius (buffer) yang bisa diatur, jarak lewat jalan (rute terpendek di jaringan jalan OSM), ringkasan jumlah dan fasilitas terdekat per kategori
 - 7 pilihan peta dasar, lapisan foto udara drone dan DEM (GeoTIFF dari Agisoft Metashape), contoh lapisan bahaya banjir
-- Tab Lingkungan (wilayah dan demografi) dan tab Proyek (foto, tipe unit, denah)
+- Tab Lingkungan (bahaya bencana inaRISK BNPB, foto udara drone) dan tab Proyek (foto, tipe unit, denah)
 - Halaman rumah 3D (`/3d.html`): model .glb hasil fotogrametri dengan label, AR di HP
 - Mode presentasi, tampilan HP dengan lembar bawah, navigasi keyboard
 
@@ -69,7 +69,7 @@ server lokal memakai database Supabase yang sama dengan versi online.
 ## Yang bisa diganti lewat halaman admin
 | Menu | Isi |
 |---|---|
-| Lokasi & fasilitas | titik pusat, wilayah, demografi, ambil ulang dari OSM, perbarui indeks bahaya bencana dari inaRISK BNPB, tambah/ubah/sembunyikan fasilitas hasil survei |
+| Lokasi & fasilitas | titik pusat, wilayah, ambil ulang dari OSM, perbarui indeks bahaya bencana dari inaRISK BNPB, tambah/ubah/sembunyikan fasilitas hasil survei |
 | Konten WebGIS | judul, subjudul, logo, foto dan deskripsi proyek, tipe unit + denah, tempat dari brosur + foto, teks Tentang |
 | Foto udara | unggah ortomosaik/DEM (GeoTIFF dibaca langsung di browser), batas koordinat, legenda elevasi |
 | Model 3D | unggah .glb dari Metashape, tipe unit, data pemotretan, lokasi, label (klik langsung di model) |
