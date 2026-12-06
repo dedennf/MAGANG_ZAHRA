@@ -416,11 +416,17 @@
 
   // lapisan tersimpan di server (diunggah lewat admin). Di server statis tanpa API cukup dilewati.
   fetch('/api/rasters', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
-    // pilih satu per jenis: yang paling dekat dengan Vazza Living dan tidak lebih dari 3 km
-    // (lapisan lain di server, misalnya contoh kawasan Bintaro, diabaikan)
-    const near = (r) => haversine(D.CENTER, [(r.bounds[0][0] + r.bounds[1][0]) / 2, (r.bounds[0][1] + r.bounds[1][1]) / 2]);
+    // pilih satu per jenis: yang cakupannya meliputi Vazza Living atau berjarak paling jauh 3 km dari tepinya
+    // (lapisan lain di server, misalnya contoh kawasan Bintaro, diabaikan). Jarak diukur ke tepi cakupan,
+    // bukan ke titik tengahnya, karena DEM seperti DEMNAS jauh lebih luas dari foto drone.
+    const near = (r) => {
+      const [[s, w], [n, e]] = r.bounds, [la, lo] = D.CENTER;
+      return haversine(D.CENTER, [Math.min(n, Math.max(s, la)), Math.min(e, Math.max(w, lo))]);
+    };
+    const luas = (r) => Math.abs((r.bounds[1][0] - r.bounds[0][0]) * (r.bounds[1][1] - r.bounds[0][1]));
     ['ortho', 'dem'].forEach((jenis) => {
-      const r = (j?.data || []).filter((x) => x.jenis === jenis && x.bounds && near(x) <= 3000).sort((x, y) => near(x) - near(y))[0];
+      const r = (j?.data || []).filter((x) => x.jenis === jenis && Array.isArray(x.bounds) && near(x) <= 3000)
+        .sort((x, y) => near(x) - near(y) || luas(x) - luas(y))[0]; // sama-sama meliputi: pilih yang paling rinci
       if (!r) return;
       const url = absUrl(r.url);
       setRaster(jenis, { layer: makeRasterLayer(r, url), meta: r, lokal: false, url });
