@@ -8,7 +8,7 @@ Luaran kegiatan magang di PT Jaya Real Property. Isi halaman dikelola lewat hala
 
 ## Fitur
 - Peta fasilitas publik dari OpenStreetMap dan survei lapangan, 9 kategori, pencarian, filter kategori
-- Cincin radius (buffer) yang bisa diatur, jarak haversine, ringkasan jumlah dan fasilitas terdekat per kategori
+- Cincin radius (buffer) yang bisa diatur, jarak lewat jalan (rute terpendek di jaringan jalan OSM), ringkasan jumlah dan fasilitas terdekat per kategori
 - 7 pilihan peta dasar, lapisan foto udara drone dan DEM (GeoTIFF dari Agisoft Metashape), contoh lapisan bahaya banjir
 - Tab Lingkungan (wilayah dan demografi) dan tab Proyek (foto, tipe unit, denah)
 - Halaman rumah 3D (`/3d.html`): model .glb hasil fotogrametri dengan label, AR di HP
@@ -101,6 +101,7 @@ frontend/                 # web statis (saat build Vercel disalin ke public/)
   js/vazza-server.js      # baca /api/vazza, kembali ke data cadangan bila gagal
   js/vazza-data.js        # kategori, cincin, konten cadangan
   js/fasilitas-osm.js     # fasilitas OSM cadangan (hasil scripts/ambil-osm.js)
+  js/jalan.js             # pohon rute terpendek dari jaringan jalan OSM (hasil scripts/ambil-jalan.js)
   js/inarisk.js           # cuplikan inaRISK BNPB cadangan (hasil scripts/ambil-inarisk.js)
   js/inarisk-ambil.js     # pengambil data inaRISK BNPB (dipakai admin, skrip, dan back end)
   js/foto-udara.js        # pembaca GeoTIFF (dipakai peta dan admin)
@@ -115,12 +116,14 @@ backend/
   src/vazza.js            # lokasi, fasilitas, pembaruan OSM
   src/konten.js           # konten halaman WebGIS
   src/osm.js              # kueri Overpass API dan pengelompokan tag OSM
+  src/jalan.js            # graf jalan OSM dan algoritma Dijkstra untuk jarak lewat jalan
   src/inarisk.js          # pemeriksa cuplikan inaRISK kiriman admin
   src/store/              # penyimpanan: supabase.js (online) dan sqlite.js (lokal)
   test/                   # tes API
 supabase/schema.sql       # tabel untuk Supabase
 vercel.json               # konfigurasi deploy
 scripts/ambil-osm.js      # ambil ulang fasilitas OSM ke frontend/js/fasilitas-osm.js
+scripts/ambil-jalan.js    # hitung ulang jarak lewat jalan ke frontend/js/jalan.js (jalankan setelah fasilitas OSM diperbarui)
 scripts/ambil-inarisk.js  # ambil ulang cuplikan inaRISK BNPB ke frontend/js/inarisk.js
 docs/API_CONTRACT.md      # bentuk data API
 docs/METASHAPE_EXPORT.md  # cara ekspor model 3D, ortomosaik, DEM dari Metashape

@@ -131,6 +131,17 @@ test('unggah model GLB: tolak file palsu, terima GLB asli, file tersaji', async 
   assert.equal((await fetch(fileUrl(r.body.file))).status, 404, 'file ikut terhapus');
 });
 
+test('konten lama: label tidak pasti dan tipe unit dari listing publik diganti otomatis', async () => {
+  const db = require('../src/store').getStore;
+  const k = (await call('GET', '/api/vazza')).body.konten;
+  const lama = { ...k, unit_label: 'perlu verifikasi JRP', unit: [...k.unit, { nama: 'Ruby', lt: 72, lb: 83, kt: 3, km: 2, carport: null, lantai: null, dimensi: null, denah: null, ruang: [] }] };
+  await db().setSetting('vazza_konten', lama);
+  const pub = (await call('GET', '/api/vazza')).body.konten;
+  assert.equal(pub.unit_label, 'brosur resmi');
+  assert.deepEqual(pub.unit.map((u) => u.nama), ['Pearl']);
+  await db().setSetting('vazza_konten', k);
+});
+
 test('konten WebGIS: teks, tipe unit, tempat brosur, dan gambar unggahan', async () => {
   const awal = await call('GET', '/api/admin/vazza/konten');
   assert.equal(awal.status, 200);

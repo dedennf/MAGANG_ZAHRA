@@ -30,7 +30,7 @@
       <ul class="search__list" id="q-list" role="listbox" hidden></ul>
     </label>
 
-    <span class="proto-pill" title="Titik pusat, nama, dan posisi fasilitas di versi ini masih data contoh">Data contoh</span>
+    <span class="proto-pill" title="Fasilitas dari OpenStreetMap">Data OSM</span>
     <a class="btn btn--ghost top__3d" href="3d.html">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 2.3L5.4 8 12 11.7 18.6 8 12 4.3ZM5 9.7v6.1l6 3.4v-6.2L5 9.7Zm14 0-6 3.3v6.2l6-3.4V9.7Z"/></svg>
       <span>Rumah 3D</span>
@@ -143,10 +143,10 @@
           <div class="card">
             <div class="card__head">
               <h2>Terdekat per kategori</h2>
-              <span class="hint">jarak garis lurus</span>
+              <span class="hint">jarak lewat jalan</span>
             </div>
             <ul class="nearest" id="nearest"></ul>
-            <p class="note">Klik salah satu baris untuk menarik garis dari Vazza Living ke fasilitas tersebut.</p>
+            <p class="note">Klik salah satu baris untuk menampilkan rute jalan dari Vazza Living ke fasilitas tersebut.</p>
           </div>
 
           <div class="card">
@@ -172,13 +172,13 @@
             <div class="card__head"><h2>Cara membaca angka</h2></div>
             <ul class="method">
               <li><b>Radius</b> adalah lingkaran (buffer) dari titik pusat Vazza Living. Ukurannya bisa diatur lewat tombol di samping pilihan radius.</li>
-              <li><b>Jarak</b> diukur garis lurus memakai rumus haversine, jadi angka sebenarnya di jalan akan sedikit lebih panjang.</li>
-              <li><b>Fasilitas</b> dihitung masuk radius kalau titiknya berada di dalam lingkaran.</li>
+              <li><b>Jarak</b> diukur lewat jalan, yaitu rute terpendek di jaringan jalan OpenStreetMap (algoritma Dijkstra, jalan satu arah ikut dihitung).</li>
+              <li><b>Fasilitas</b> dihitung masuk radius kalau jarak lewat jalannya tidak lebih dari ukuran radius. Lingkaran di peta menandai batas radius tersebut.</li>
             </ul>
             <button class="link" type="button" data-open-about>Selengkapnya tentang metode dan sumber data</button>
           </div>
           <p class="source credit" id="credit-line"></p>
-          <p class="source" id="src-fasilitas">Rencana sumber: OpenStreetMap (© OpenStreetMap contributors) dan survei lapangan. Data di versi ini masih contoh.</p>
+          <p class="source" id="src-fasilitas">Sumber fasilitas: OpenStreetMap (© OpenStreetMap contributors) dan survei lapangan.</p>
         </section>
 
         <!-- ---------- TAB LINGKUNGAN ---------- -->
@@ -192,7 +192,7 @@
               <div><dt>Jumlah penduduk kelurahan</dt><dd class="muted">menunggu data BPS</dd></div>
               <div><dt>Kepadatan</dt><dd class="muted">menunggu data BPS</dd></div>
             </dl>
-            <p class="note" id="demografi-note">Wilayah administratif dari batas wilayah OpenStreetMap, perlu dicocokkan dengan data resmi. Angka penduduk diisi dari BPS Kota Tangerang Selatan, Kecamatan Pondok Aren Dalam Angka.</p>
+            <p class="note" id="demografi-note">Wilayah administratif dari batas wilayah OpenStreetMap. Angka penduduk diisi dari BPS Kota Tangerang Selatan, Kecamatan Pondok Aren Dalam Angka.</p>
           </div>
 
           <div class="card" id="card-risk">
@@ -268,7 +268,7 @@
           <ol>
             <li>Titik pusat diletakkan di cluster Vazza Living.</li>
             <li>Dibuat beberapa cincin radius (buffer) yang ukurannya bisa diatur pengguna, bawaannya 500 m, 1 km, 2 km, dan 5 km.</li>
-            <li>Jarak tiap fasilitas ke titik pusat dihitung garis lurus dengan rumus haversine (jari-jari bumi 6.371 km).</li>
+            <li>Jaringan jalan kendaraan OpenStreetMap dalam radius 7 km diubah menjadi graf berarah, lalu rute terpendek dari titik pusat ke tiap fasilitas dicari dengan algoritma Dijkstra. Fasilitas disambungkan ke titik jalan terdekat.</li>
             <li>Fasilitas dikelompokkan ke dalam <span id="about-ncat"></span> kategori, lalu dicari yang terdekat dan dihitung jumlahnya di tiap radius.</li>
           </ol>
         </section>
@@ -319,6 +319,7 @@
   <script src="js/foto-udara.js"></script>
   <script src="js/fasilitas-osm.js"></script>
   <script src="js/inarisk.js"></script>
+  <script src="js/jalan.js"></script>
   <script src="js/vazza-data.js"></script>
   <script src="js/vazza-server.js"></script>
   <script src="js/vazza.js"></script>
