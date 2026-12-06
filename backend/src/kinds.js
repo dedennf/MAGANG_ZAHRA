@@ -11,14 +11,12 @@ const KINDS = {
   poster:  { dir: 'models',  ext: ['.jpg', '.jpeg', '.png', '.webp'],         maxMB: 5 },
   raster:  { dir: 'rasters', ext: ['.png', '.jpg', '.jpeg', '.webp'],         maxMB: 80 },
   logo:    { dir: 'logo',    ext: ['.png', '.jpg', '.jpeg', '.webp', '.svg'], maxMB: 5 },
-  csv:     { dir: 'tmp',     ext: ['.csv', '.txt'],                           maxMB: 10 },
-  geojson: { dir: 'tmp',     ext: ['.geojson', '.json'],                      maxMB: 30 },
+  gambar:  { dir: 'konten',  ext: ['.png', '.jpg', '.jpeg', '.webp'],         maxMB: 10 },
 };
 
 const MIME = {
   '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
-  '.webp': 'image/webp', '.svg': 'image/svg+xml', '.csv': 'text/csv', '.txt': 'text/plain',
-  '.geojson': 'application/geo+json', '.json': 'application/json',
+  '.webp': 'image/webp', '.svg': 'image/svg+xml',
 };
 
 /** Buat path penyimpanan baru, mis. "models/m3k2x9-1a2b3c4d.glb" */

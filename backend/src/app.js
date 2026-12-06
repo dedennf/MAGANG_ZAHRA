@@ -1,5 +1,5 @@
 /**
- * Aplikasi Express GeoProperti (tanpa listen).
+ * Aplikasi Express WebGIS Vazza Living (tanpa listen).
  *   - lokal  : backend/server.js memanggil createApp({ serveStatic: true })
  *   - Vercel : api/index.js memakai createApp() sebagai Vercel Function,
  *              file statis disajikan langsung oleh Vercel dari folder frontend

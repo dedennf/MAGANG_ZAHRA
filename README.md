@@ -1,24 +1,18 @@
-# GeoProperti: Geodata Harga Properti (Luaran Magang)
+# WebGIS Vazza Living at Graha Raya (Luaran Magang)
 
-Prototipe web peta interaktif harga properti per m² bergaya artikel geodata,
-sebagai luaran magang di PT Jaya Real Property.
+WebGIS aksesibilitas fasilitas publik di sekitar Vazza Living at Graha Raya, Pondok Aren, Tangerang Selatan.
+Luaran kegiatan magang di PT Jaya Real Property. Isi halaman dikelola lewat halaman admin.
 
-> **Status:** Front end dan back end (dengan halaman admin) sudah jalan. Isi awal database masih
-> **data contoh sintetis**, bukan data resmi perusahaan. Ganti lewat halaman admin.
+> Versi 2.0 menggantikan web GeoProperti lama (peta harga properti Bintaro). Alamat `/vazza/` lama
+> otomatis dialihkan ke halaman utama.
 
-## Fitur front end
-- Hero artikel + byline + label prototipe
-- 4 kartu KPI (rata-rata, median, kenaikan tahunan, zona termahal)
-- Peta choropleth grid heksagon (Leaflet): filter jenis properti, slider tahun + animasi,
-  toggle lapisan listing, pilihan peta dasar, transparansi, legenda kuantil, panel detail + sparkline
-- Grafik batang per zona dan grafik tren 2021–2025 (Chart.js)
-- Insight otomatis
-- Tabel listing: cari, filter, urutkan, paginasi, klik baris = zoom ke peta, unduh CSV
-- Model 3D rumah (hasil Agisoft Metashape, format GLB) dengan putar otomatis, label bernomor,
-  kecerahan, layar penuh, AR di HP, dan dimensi model
-- Lapisan ortomosaik dan DEM dari Metashape di peta, serta penanda lokasi model 3D yang terhubung ke viewer
-- Metodologi + batasan data
-- Responsif (desktop / tablet / HP), navigasi keyboard
+## Fitur
+- Peta fasilitas publik dari OpenStreetMap dan survei lapangan, 9 kategori, pencarian, filter kategori
+- Cincin radius (buffer) yang bisa diatur, jarak haversine, ringkasan jumlah dan fasilitas terdekat per kategori
+- 7 pilihan peta dasar, lapisan foto udara drone dan DEM (GeoTIFF dari Agisoft Metashape), contoh lapisan bahaya banjir
+- Tab Lingkungan (wilayah dan demografi) dan tab Proyek (foto, tipe unit, denah)
+- Halaman rumah 3D (`/3d.html`): model .glb hasil fotogrametri dengan label, AR di HP
+- Mode presentasi, tampilan HP dengan lembar bawah, navigasi keyboard
 
 ## Online: Vercel + Supabase
 Web statis (folder `frontend`) dan API (`api/index.js`, Vercel Function) dideploy bersama oleh Vercel.
@@ -27,8 +21,9 @@ Data disimpan di **Supabase**: tabel Postgres untuk data, Supabase Storage untuk
 **1. Siapkan Supabase (sekali saja)**
 1. Buat proyek di https://supabase.com (paket gratis cukup).
 2. Buka **SQL Editor > New query**, tempel seluruh isi `supabase/schema.sql`, klik **Run**.
-   Aman dijalankan ulang. **Jalankan ulang setiap kali file ini berubah**, misalnya saat tabel `fasilitas`
-   untuk WebGIS Vazza ditambahkan. Tanpa itu, peta Vazza tetap tampil memakai data statis, tetapi menu Vazza di admin menampilkan pesan "Tabel database belum dibuat". Tabel dikunci (RLS aktif tanpa policy), jadi hanya server yang bisa mengakses.
+   Aman dijalankan ulang. **Jalankan ulang setiap kali file ini berubah.** Tanpa itu, peta tetap tampil memakai
+   data cadangan, tetapi menu Lokasi & fasilitas di admin menampilkan pesan "Tabel database belum dibuat".
+   Tabel `listings` dari web lama tidak dihapus otomatis. Perintah untuk menghapusnya ada di bagian akhir file. Tabel dikunci (RLS aktif tanpa policy), jadi hanya server yang bisa mengakses.
 3. Buka **Project Settings > API** (atau **API Keys**), catat **Project URL** dan kunci
    **service_role** / **secret**. Kunci ini rahasia: jangan ditaruh di kode atau dibagikan.
 
@@ -55,7 +50,7 @@ Catatan:
   (lihat `docs/METASHAPE_EXPORT.md`) atau proyek Supabase dinaikkan ke paket berbayar.
 - File diunggah langsung dari browser ke Supabase Storage (tidak lewat Vercel), jadi batas body 4,5 MB
   di Vercel tidak berlaku untuk unggahan.
-- Tanpa variabel Supabase, web tetap tampil dengan data contoh, tetapi admin tidak bisa dipakai.
+- Tanpa variabel Supabase, WebGIS tetap tampil dengan data cadangan, tetapi admin tidak bisa dipakai.
 
 ## Menjalankan di laptop
 Butuh **Node.js 22.13 atau lebih baru**. Dari folder utama repo:
@@ -74,12 +69,11 @@ server lokal memakai database Supabase yang sama dengan versi online.
 ## Yang bisa diganti lewat halaman admin
 | Menu | Isi |
 |---|---|
-| Identitas | nama, NIM, prodi, fakultas, periode, pembimbing, logo kampus, foto |
-| Listing | tambah/ubah/hapus satu per satu (lokasi tinggal klik di peta), import & unduh CSV |
-| Grid harga | ganti grid heksagon dengan file GeoJSON |
-| Model 3D | unggah .glb dari Metashape, data pemotretan, lokasi, label (klik langsung di model) |
-| Foto udara | unggah ortomosaik/DEM, atur batas koordinat (bisa digambar di peta), legenda elevasi |
-| Konten | teks artikel: latar belakang, cara membaca peta, analisis, penutup, referensi |
+| Lokasi & fasilitas | titik pusat, wilayah, demografi, ambil ulang dari OSM, tambah/ubah/sembunyikan fasilitas hasil survei |
+| Konten WebGIS | judul, subjudul, logo, foto dan deskripsi proyek, tipe unit + denah, tempat dari brosur + foto, teks Tentang |
+| Foto udara | unggah ortomosaik/DEM (GeoTIFF dibaca langsung di browser), batas koordinat, legenda elevasi |
+| Model 3D | unggah .glb dari Metashape, tipe unit, data pemotretan, lokasi, label (klik langsung di model) |
+| Identitas pembuat | nama, NIM, prodi, periode, pembimbing, logo kampus, foto (tampil di kredit dan "Tentang") |
 | Akun | ganti password |
 
 Mode lokal: yang perlu di-backup adalah folder `backend/storage/` (tidak ikut ke git).
@@ -89,8 +83,7 @@ Mode online: data ada di Supabase (Database dan Storage).
 ```bash
 cd frontend && python3 -m http.server 8000
 ```
-Web memakai data contoh di `frontend/data/` (termasuk teks artikel `konten.json`) dan identitas di
-`frontend/js/config.js`. Halaman admin tidak bisa dipakai.
+WebGIS memakai data cadangan di `frontend/js/vazza-data.js` dan `frontend/js/fasilitas-osm.js`. Halaman admin tidak bisa dipakai.
 
 ## Tes
 ```bash
@@ -101,28 +94,31 @@ Menguji seluruh API dua kali: dengan penyimpanan lokal dan dengan driver Supabas
 ## Struktur
 ```
 frontend/                 # web statis (saat build Vercel disalin ke public/)
-  index.html
-  css/style.css
-  js/config.js            # pengaturan (mode data, warna, peta dasar)
-  js/api.js               # lapisan data: API bila ada, data statis bila tidak
-  js/app.js               # logika peta, grafik, tabel
-  js/konten.js            # mengisi teks artikel dari API / data/konten.json
-  data/                   # data contoh + konten.json (isi awal database)
-  models/ rasters/        # contoh model 3D dan foto udara
-  vendor/                 # Leaflet 1.9.4, Chart.js 4.4.4, model-viewer 4.4.0 (lokal, tanpa CDN)
+  index.html              # peta WebGIS
+  3d.html                 # rumah contoh 3D
+  css/vazza.css, css/3d.css
+  js/vazza.js, js/3d.js   # logika halaman
+  js/vazza-server.js      # baca /api/vazza, kembali ke data cadangan bila gagal
+  js/vazza-data.js        # kategori, cincin, konten cadangan
+  js/fasilitas-osm.js     # fasilitas OSM cadangan (hasil scripts/ambil-osm.js)
+  js/foto-udara.js        # pembaca GeoTIFF (dipakai peta dan admin)
+  assets/ models/         # logo, foto brosur, denah, model contoh
+  vendor/                 # Leaflet, geotiff.js, model-viewer (lokal, tanpa CDN)
   admin/                  # halaman admin
+  vazza/                  # pengalihan alamat lama ke halaman utama
 api/index.js              # Vercel Function: semua /api/*
 backend/
   server.js               # server lokal: web + API + admin
   src/app.js              # aplikasi Express (dipakai lokal dan Vercel)
+  src/vazza.js            # lokasi, fasilitas, pembaruan OSM
+  src/konten.js           # konten halaman WebGIS
+  src/osm.js              # kueri Overpass API dan pengelompokan tag OSM
   src/store/              # penyimpanan: supabase.js (online) dan sqlite.js (lokal)
-  src/                    # auth, validasi data, unggahan, isi awal, route
   test/                   # tes API
-supabase/schema.sql       # tabel + fungsi import untuk Supabase
+supabase/schema.sql       # tabel untuk Supabase
 vercel.json               # konfigurasi deploy
-scripts/generate-dummy-data.js
+scripts/ambil-osm.js      # ambil ulang fasilitas OSM ke frontend/js/fasilitas-osm.js
 docs/API_CONTRACT.md      # bentuk data API
 docs/METASHAPE_EXPORT.md  # cara ekspor model 3D, ortomosaik, DEM dari Metashape
+docs/KONSEP_WEBGIS_VAZZA.md
 ```
-
-Regenerasi data contoh: `node scripts/generate-dummy-data.js`

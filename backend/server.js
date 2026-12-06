@@ -1,5 +1,5 @@
 /**
- * Server lokal GeoProperti (npm start dari akar repo)
+ * Server lokal WebGIS Vazza Living (npm start dari akar repo)
  *   /            -> front end (folder ../frontend)
  *   /admin/      -> halaman admin untuk mengganti data
  *   /api/...     -> API publik
@@ -19,7 +19,7 @@ const PORT = Number(process.env.PORT) || 3000;
 
 if (require.main === module) {
   app.listen(PORT, async () => {
-    console.log(`GeoProperti jalan di http://localhost:${PORT}`);
+    console.log(`WebGIS Vazza Living jalan di http://localhost:${PORT}`);
     console.log(`Halaman admin:       http://localhost:${PORT}/admin/`);
     try {
       console.log(`Penyimpanan:         ${getStore().name === 'supabase' ? 'Supabase' : 'lokal (backend/storage)'}`);

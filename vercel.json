@@ -4,12 +4,32 @@
   "buildCommand": "npm run build",
   "outputDirectory": "public",
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api" }
+    {
+      "source": "/api/(.*)",
+      "destination": "/api"
+    }
   ],
   "functions": {
     "api/index.js": {
       "maxDuration": 60,
-      "includeFiles": "frontend/{data/**,vazza/fasilitas-osm.js}"
+      "includeFiles": "frontend/js/fasilitas-osm.js"
     }
-  }
+  },
+  "redirects": [
+    {
+      "source": "/vazza",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/vazza/",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/vazza/3d.html",
+      "destination": "/3d.html",
+      "permanent": true
+    }
+  ]
 }

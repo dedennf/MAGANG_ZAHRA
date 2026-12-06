@@ -51,23 +51,10 @@ async function acceptFile(url, kind, oldUrl) {
   return url;
 }
 
-/** Baca file sementara (CSV/GeoJSON) lalu hapus. */
-async function takeTempText(kind, p) {
-  if (!validPathFor(kind, p)) throw new ValidationError('File belum diunggah dengan benar.');
-  const st = await files().stat(p);
-  if (!st) throw new ValidationError('File unggahan tidak ditemukan. Coba unggah ulang.');
-  try {
-    if (st.size > KINDS[kind].maxMB * MB) throw new ValidationError(`Ukuran file maksimal ${KINDS[kind].maxMB} MB.`);
-    return await files().readText(p);
-  } finally {
-    await files().remove(p);
-  }
-}
-
 /** Hapus file lama, hanya kalau memang hasil unggahan (file contoh bawaan tidak disentuh). */
 async function removeIfUploaded(url) {
   const p = files().pathFromUrl(url);
   if (p) await files().remove(p);
 }
 
-module.exports = { startUpload, acceptFile, takeTempText, removeIfUploaded };
+module.exports = { startUpload, acceptFile, removeIfUploaded };

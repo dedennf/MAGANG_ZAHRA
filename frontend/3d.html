@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Rumah Contoh 3D · WebGIS Vazza Living</title>
+  <meta name="description" content="Model 3D rumah contoh Vazza Living at Graha Raya. Bagian dari WebGIS aksesibilitas fasilitas publik, output kegiatan magang di PT Jaya Real Property." />
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230f766e'/%3E%3Cpath fill='%23fff' d='M12 4 4 10.5V20h5.5v-5h5v5H20v-9.5L12 4Z'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,600;6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/vazza.css" />
+  <link rel="stylesheet" href="css/3d.css" />
+</head>
+<body class="p3d">
+  <a class="skip" href="#info">Lewati ke informasi model</a>
+
+  <header class="top">
+    <a class="brand" href="./" aria-label="Kembali ke peta WebGIS Vazza Living">
+      <img class="brand__logo" id="brand-logo" alt="Logo pengembang" onerror="this.remove()" />
+      <span class="brand__text"><strong>Rumah Contoh 3D</strong><span id="brand-sub">WebGIS Vazza Living · Graha Raya</span></span>
+    </a>
+    <span class="top__spacer"></span>
+    <a class="btn btn--ghost" href="./">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 4 12l6 6 1.4-1.4L7.8 13H20v-2H7.8l3.6-3.6L10 6Z"/></svg>
+      <span>Kembali ke peta</span>
+    </a>
+  </header>
+
+  <main class="v3">
+    <section class="v3__stage" aria-label="Penampil model 3D">
+      <model-viewer id="mv" alt="Model 3D rumah contoh Vazza Living" camera-controls auto-rotate auto-rotate-delay="2000" rotation-per-second="14deg" shadow-intensity="1" shadow-softness=".8" exposure="1" environment-image="neutral" ar ar-modes="webxr scene-viewer quick-look" camera-orbit="35deg 72deg auto" interaction-prompt="auto" touch-action="pan-y">
+        <button slot="ar-button" class="btn btn--primary v3__ar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 2.3L5.4 8 12 11.7 18.6 8 12 4.3ZM5 9.7v6.1l6 3.4v-6.2L5 9.7Zm14 0-6 3.3v6.2l6-3.4V9.7Z"/></svg>
+          Lihat di ruanganmu (AR)
+        </button>
+        <div slot="progress-bar" class="v3__progress" id="mv-progress"><i></i></div>
+      </model-viewer>
+
+      <div class="v3__tools" role="toolbar" aria-label="Kontrol tampilan">
+        <button class="chip chip--sm" type="button" id="mv-labels" aria-pressed="true">Label</button>
+        <button class="chip chip--sm" type="button" id="mv-rotate" aria-pressed="true">Putar otomatis</button>
+        <button class="chip chip--sm" type="button" id="mv-reset">Atur ulang kamera</button>
+        <button class="chip chip--sm" type="button" id="mv-full">Layar penuh</button>
+      </div>
+
+      <p class="v3__hint" id="mv-hint">Seret untuk memutar · cubit atau gulir untuk memperbesar</p>
+    </section>
+
+    <aside class="v3__info" id="info" aria-label="Informasi model">
+      <div class="card" id="card-parts">
+        <div class="card__head"><h2>Bagian rumah</h2><span class="hint">klik untuk melihat</span></div>
+        <ol class="parts" id="parts"></ol>
+      </div>
+
+      <div class="card">
+        <div class="card__head"><h2>Tentang model</h2><span class="tag" id="model-tag">sementara</span></div>
+        <dl class="kv" id="model-info">
+          <div><dt>Objek</dt><dd>Rumah contoh bentuk sederhana</dd></div>
+          <div><dt>Format</dt><dd>glTF biner (.glb)</dd></div>
+          <div><dt>Ukuran berkas</dt><dd id="mv-size">-</dd></div>
+          <div><dt>Status</dt><dd>Model sementara</dd></div>
+          <div><dt>Rencana akhir</dt><dd>Fotogrametri drone, Agisoft Metashape</dd></div>
+        </dl>
+        <p class="note" id="model-note">Model ini belum menggambarkan tipe Pearl secara persis. Bentuk dan ukurannya akan mengikuti hasil pemotretan drone di lokasi.</p>
+      </div>
+
+      <div class="card" id="card-acuan">
+        <div class="card__head"><h2 id="acuan-title">Tipe unit sebagai acuan</h2><span class="tag">brosur Vazza</span></div>
+        <img class="v3__fasad" id="acuan-img" alt="" loading="lazy" onerror="this.remove()" />
+        <dl class="kv" id="pearl"></dl>
+      </div>
+
+      <p class="source credit" id="credit-line"></p>
+    </aside>
+  </main>
+
+  <script src="vendor/model-viewer/model-viewer-umd.min.js"></script>
+  <script src="js/vazza-data.js"></script>
+  <script src="js/vazza-server.js"></script>
+  <script src="js/3d.js"></script>
+</body>
+</html>

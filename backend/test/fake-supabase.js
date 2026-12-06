@@ -10,7 +10,6 @@ const crypto = require('node:crypto');
 
 const RULES = {
   settings: { pk: 'key', notNull: ['value'] },
-  listings: { pk: 'id', notNull: ['nama', 'tipe', 'tahun', 'lat', 'lng', 'luas_tanah', 'harga_m2', 'harga_total'], check: { tipe: ['rumah', 'ruko', 'kavling'] } },
   models: { pk: 'id', notNull: ['nama', 'file', 'lat', 'lng', 'akuisisi', 'hotspots', 'urutan'] },
   rasters: { pk: 'id', notNull: ['nama', 'jenis', 'format', 'url', 'bounds', 'tms'], check: { jenis: ['ortho', 'dem'], format: ['image', 'tiles'] } },
   fasilitas: { pk: 'id', notNull: ['kategori', 'tipe', 'nama', 'lat', 'lng', 'sumber', 'tampil', 'terverifikasi', 'disunting'], check: { sumber: ['osm', 'survei', 'brosur'] } },
@@ -90,21 +89,6 @@ function createFakeSupabase() {
     }
   }
 
-  /** Meniru fungsi import_listings di schema.sql: satu transaksi. */
-  function importListings({ rows, replace_all }) {
-    calls.rpc++;
-    const tbl = db.listings;
-    const next = replace_all ? new Map() : new Map(tbl);
-    for (const raw of rows) {
-      const row = { ...raw, luas_bangunan: raw.luas_bangunan ?? 0 };
-      const err = violation('listings', row);
-      if (err) return { data: null, error: err };
-      next.set(row.id, row);
-    }
-    db.listings = next;
-    return { data: rows.length, error: null };
-  }
-
   const pathOf = (u, prefix) => decodeURIComponent(u.pathname.slice(prefix.length));
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, base);
@@ -137,7 +121,7 @@ function createFakeSupabase() {
 
   const client = {
     from: (t) => new Query(t),
-    rpc: async (name, args) => (name === 'import_listings' ? importListings(args) : { data: null, error: { code: 'PGRST202', message: 'no function' } }),
+    rpc: async () => ({ data: null, error: { code: 'PGRST202', message: 'no function' } }),
     storage: {
       getBucket: async (b) => (buckets.has(b) ? { data: { id: b, public: buckets.get(b).public }, error: null } : { data: null, error: { message: 'Bucket not found' } }),
       createBucket: async (b, opt) => { buckets.set(b, { public: !!opt?.public }); return { data: { name: b }, error: null }; },

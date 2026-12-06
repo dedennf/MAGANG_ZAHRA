@@ -4,7 +4,6 @@ const auth = require('../auth');
 const repo = require('../repo');
 const up = require('../files');
 const { getStore } = require('../store');
-const { parseCSV, toCSV } = require('../csv');
 const { ValidationError } = repo;
 
 const r = express.Router();
@@ -58,42 +57,6 @@ r.delete('/identity/:field', async (req, res) => {
   const out = await repo.updateIdentity({ [field]: IMG_FIELDS[field] });
   await up.removeIfUploaded(old);
   res.json(out);
-});
-
-// ======================= KONTEN ARTIKEL =======================
-r.get('/konten', async (req, res) => res.json(await repo.getKonten()));
-r.put('/konten', async (req, res) => res.json(await repo.updateKonten(req.body || {})));
-
-// ======================= LISTING =======================
-r.get('/listings', async (req, res) => res.json({ data: await repo.listListings() }));
-r.post('/listings', async (req, res) => res.status(201).json(await repo.createListing(req.body || {})));
-r.put('/listings/:id', async (req, res) => {
-  const d = await repo.updateListing(req.params.id, req.body || {});
-  d ? res.json(d) : res.status(404).json({ error: 'Listing tidak ditemukan.' });
-});
-r.delete('/listings/:id', async (req, res) => {
-  (await repo.deleteListing(req.params.id)) ? res.json({ ok: true }) : res.status(404).json({ error: 'Listing tidak ditemukan.' });
-});
-r.post('/listings/import', async (req, res) => {
-  const text = await up.takeTempText('csv', req.body?.path);
-  const rows = parseCSV(text);
-  if (!rows.length) throw new ValidationError('CSV kosong atau tidak ada baris data.');
-  const mode = req.body?.mode === 'replace' ? 'replace' : 'append';
-  const n = await repo.importListings(rows, mode);
-  res.json({ ok: true, jumlah: n, mode });
-});
-r.get('/listings/export.csv', async (req, res) => {
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', 'attachment; filename="listing.csv"');
-  res.send('﻿' + toCSV(await repo.listListings(), repo.LISTING_COLS));
-});
-
-// ======================= GRID =======================
-r.put('/grid', async (req, res) => {
-  const text = await up.takeTempText('geojson', req.body?.path);
-  let gj;
-  try { gj = JSON.parse(text); } catch { throw new ValidationError('File bukan JSON yang valid.'); }
-  res.json(await repo.setGrid(gj));
 });
 
 // ======================= MODEL 3D =======================
@@ -169,5 +132,10 @@ r.delete('/vazza/fasilitas/:id', async (req, res) => {
 });
 // ambil ulang dari OpenStreetMap (bisa sampai ~50 detik)
 r.post('/vazza/osm', async (req, res) => res.json(await vazza.refreshFromOsm()));
+
+// ======================= KONTEN WEBGIS =======================
+const konten = require('../konten');
+r.get('/vazza/konten', async (req, res) => res.json({ konten: await konten.getKonten(), kategori: vazza.KATEGORI }));
+r.put('/vazza/konten', async (req, res) => res.json(await konten.updateKonten(req.body || {})));
 
 module.exports = r;

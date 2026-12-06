@@ -1,6 +1,5 @@
 /** Kolom tiap tabel, dipakai kedua mode penyimpanan (SQLite dan Supabase). */
 const COLS = {
-  listings: ['id', 'nama', 'tipe', 'tahun', 'zona', 'lat', 'lng', 'luas_tanah', 'luas_bangunan', 'harga_m2', 'harga_total'],
   models: ['id', 'nama', 'file', 'poster', 'lat', 'lng', 'tipe', 'deskripsi', 'akuisisi', 'hotspots', 'urutan'],
   rasters: ['id', 'nama', 'jenis', 'format', 'url', 'bounds', 'tms', 'max_zoom', 'legenda', 'tanggal'],
   fasilitas: ['id', 'kategori', 'tipe', 'nama', 'lat', 'lng', 'sumber', 'osm_ref', 'catatan', 'tampil', 'terverifikasi', 'disunting'],

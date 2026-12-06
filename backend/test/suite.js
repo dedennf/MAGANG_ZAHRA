@@ -34,14 +34,16 @@ const call = async (method, url, body, { noHeader } = {}) => {
 };
 
 test('API publik mengembalikan data awal (seed)', async () => {
-  const g = await call('GET', '/api/grid');
-  assert.equal(g.status, 200);
-  assert.equal(g.body.type, 'FeatureCollection');
-  assert.ok(g.body.features.length > 0);
-  const l = await call('GET', '/api/listings');
-  assert.ok(l.body.data.length > 0);
+  const v = await call('GET', '/api/vazza');
+  assert.equal(v.status, 200);
+  assert.equal(v.body.konten.judul, 'WebGIS Vazza Living');
+  assert.ok(v.body.konten.unit.length > 0);
+  assert.ok(v.body.fasilitas.length > 0);
+  assert.equal(v.body.pembuat.nama, 'Zahra');
   const id = await call('GET', '/api/identity');
   assert.equal(id.body.universitas, 'Universitas Pendidikan Indonesia');
+  // endpoint web lama sudah tidak ada
+  for (const u of ['/api/listings', '/api/grid', '/api/konten']) assert.equal((await call('GET', u)).status, 404, u);
 });
 
 test('admin wajib login', async () => {
@@ -67,21 +69,9 @@ test('ubah identitas tampil di API publik', async () => {
   const ok = await call('PUT', '/api/admin/identity', { nama: 'Zahra Uji', nim: '2200001' });
   assert.equal(ok.status, 200);
   assert.equal((await call('GET', '/api/identity')).body.nim, '2200001');
+  assert.equal((await call('GET', '/api/vazza')).body.pembuat.nama, 'Zahra Uji');
 });
 
-test('CRUD listing + harga dihitung otomatis', async () => {
-  const c = await call('POST', '/api/admin/listings', { id: 'T-1', nama: 'Uji', tipe: 'rumah', tahun: 2025, lat: -6.27, lng: 106.72, luas_tanah: 100, harga_total: 2000000000 });
-  assert.equal(c.status, 201);
-  assert.equal(c.body.harga_m2, 20000000);
-  assert.equal((await call('POST', '/api/admin/listings', { id: 'T-1', nama: 'x', tipe: 'rumah', tahun: 2025, lat: 0, lng: 0, luas_tanah: 1, harga_m2: 1 })).status, 400);
-  assert.equal((await call('POST', '/api/admin/listings', { nama: 'x', tipe: 'villa', tahun: 2025, lat: 0, lng: 0, luas_tanah: 1, harga_m2: 1 })).status, 400);
-  const u = await call('PUT', '/api/admin/listings/T-1', { nama: 'Uji 2', tipe: 'ruko', tahun: 2024, lat: -6.27, lng: 106.72, luas_tanah: 100, harga_m2: 30000000 });
-  assert.equal(u.body.harga_total, 3000000000);
-  assert.equal((await call('DELETE', '/api/admin/listings/T-1')).status, 200);
-  assert.equal((await call('DELETE', '/api/admin/listings/T-1')).status, 404);
-});
-
-/** Alur unggah dua langkah seperti di admin: minta tiket, lalu PUT isi file ke URL tiket. */
 const upload = async (kind, name, content) => {
   const buf = Buffer.isBuffer(content) ? content : Buffer.from(content);
   const t = await call('POST', '/api/admin/uploads', { kind, name, size: buf.length });
@@ -106,37 +96,6 @@ test('tiket unggah: jenis & ekstensi & ukuran dicek, tanda tangan tidak bisa dip
   // tanpa login tidak bisa mengunggah
   const anon = await fetch(new URL(t.body.upload.url, base), { method: 'PUT', headers: t.body.upload.headers, body: 'abcd' });
   assert.equal(anon.status, 401);
-});
-
-test('import CSV (titik koma, angka format Indonesia) dan validasi baris', async () => {
-  const csv = 'id;nama;tipe;tahun;zona;lat;lng;luas_tanah;luas_bangunan;harga_m2;harga_total\nC-1;Satu;rumah;2025;Pusat;-6,27;106,72;120;150;;2.400.000.000\n';
-  const t = await upload('csv', 'a.csv', csv);
-  const r = await call('POST', '/api/admin/listings/import', { path: t.body.path, mode: 'replace' });
-  assert.equal(r.status, 200, JSON.stringify(r.body));
-  const all = (await call('GET', '/api/listings')).body.data;
-  assert.equal(all.length, 1);
-  assert.equal(all[0].harga_m2, 20000000);
-  assert.equal(all[0].lat, -6.27);
-  // file sementara dihapus setelah dibaca, jadi tidak bisa dipakai dua kali
-  assert.equal((await call('POST', '/api/admin/listings/import', { path: t.body.path, mode: 'replace' })).status, 400);
-  const tb = await upload('csv', 'b.csv', 'id,nama,tipe\nX,Y,villa\n');
-  assert.equal((await call('POST', '/api/admin/listings/import', { path: tb.body.path, mode: 'replace' })).status, 400);
-  assert.equal((await call('GET', '/api/listings')).body.data.length, 1, 'data lama tidak berubah bila import gagal');
-  const dup = await upload('csv', 'c.csv', 'id,nama,tipe,tahun,lat,lng,luas_tanah,harga_m2\nD,a,rumah,2025,-6.27,106.72,100,1\nD,b,rumah,2025,-6.27,106.72,100,1\n');
-  assert.equal((await call('POST', '/api/admin/listings/import', { path: dup.body.path, mode: 'append' })).status, 400);
-  // path di luar folder tmp ditolak
-  assert.equal((await call('POST', '/api/admin/listings/import', { path: 'models/x.csv', mode: 'append' })).status, 400);
-});
-
-test('ganti grid GeoJSON dengan validasi', async () => {
-  const bad = await upload('geojson', 'g.geojson', '{"type":"FeatureCollection","features":[]}');
-  assert.equal((await call('PUT', '/api/admin/grid', { path: bad.body.path })).status, 400);
-  const gj = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: { id: 'A', zona: 'Pusat', harga_m2: { rumah: { 2024: 1, 2025: 2 }, ruko: { 2025: 3 }, kavling: { 2025: 4 } } }, geometry: { type: 'Polygon', coordinates: [[[106.7, -6.2], [106.71, -6.2], [106.71, -6.21], [106.7, -6.2]]] } }] };
-  const t = await upload('geojson', 'g.geojson', JSON.stringify(gj));
-  const r = await call('PUT', '/api/admin/grid', { path: t.body.path });
-  assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.deepEqual(r.body.tahun, [2024, 2025]);
-  assert.equal((await call('GET', '/api/grid')).body.features.length, 1);
 });
 
 test('identitas: unggah logo lewat URL hasil unggahan', async () => {
@@ -172,26 +131,50 @@ test('unggah model GLB: tolak file palsu, terima GLB asli, file tersaji', async 
   assert.equal((await fetch(fileUrl(r.body.file))).status, 404, 'file ikut terhapus');
 });
 
-test('konten artikel: baca, simpan, dibersihkan sesuai templat', async () => {
-  const pub = await call('GET', '/api/konten');
-  assert.equal(pub.status, 200);
-  assert.equal(pub.body.draft, true);
-  assert.ok(pub.body.latar.paragraf.length > 0);
-  const k = (await call('GET', '/api/admin/konten')).body;
-  k.draft = false;
-  k.latar.lead = 'Lead baru';
-  k.latar.paragraf = ['Paragraf **satu**', 'Paragraf dua'];
-  k.analisis.akses.baris = [{ label: 'Dekat', nilai: 'Rp 30 jt', persen: 250 }];
-  k.liar = '<script>';
-  const r = await call('PUT', '/api/admin/konten', k);
+test('konten WebGIS: teks, tipe unit, tempat brosur, dan gambar unggahan', async () => {
+  const awal = await call('GET', '/api/admin/vazza/konten');
+  assert.equal(awal.status, 200);
+  const k = awal.body.konten;
+  assert.ok(awal.body.kategori.includes('ibadah'));
+
+  // validasi
+  const salah = async (ubah, pesan) => {
+    const r = await call('PUT', '/api/admin/vazza/konten', ubah(structuredClone(k)));
+    assert.equal(r.status, 400, pesan);
+    return r.body.error;
+  };
+  await salah((x) => { x.unit[0].nama = ''; return x; }, 'nama tipe kosong');
+  await salah((x) => { x.unit[0].lt = 'banyak'; return x; }, 'luas bukan angka');
+  await salah((x) => { x.brosur.tempat[0].kategori = 'kuliner'; return x; }, 'kategori tidak dikenal');
+  await salah((x) => { x.logo = 'https://contoh.com/logo.png'; return x; }, 'gambar dari luar');
+  await salah((x) => { x.proyek.foto = 'assets/../../server.js'; return x; }, 'path keluar folder');
+  assert.equal((await call('POST', '/api/admin/uploads', { kind: 'gambar', name: 'a.svg', size: 10 })).status, 400, 'SVG tidak boleh untuk gambar konten');
+
+  // simpan dengan denah hasil unggahan + tipe baru
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+  const t = await upload('gambar', 'denah.png', png);
+  assert.match(t.body.path, /^konten\/[a-z0-9]+-[0-9a-f]{8}\.png$/);
+  const baru = structuredClone(k);
+  baru.judul = 'WebGIS Uji';
+  baru.unit[0].denah = t.body.url;
+  baru.unit.push({ nama: 'Opal', lt: '70', lb: '84,5', kt: 3, km: 2, ruang: 'Lantai 1: ruang tamu\n\nLantai 2: 3 kamar' });
+  baru.brosur.tempat = [{ nama: 'Pasar Uji', kategori: 'belanja', foto: null }];
+  const r = await call('PUT', '/api/admin/vazza/konten', baru);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  const after = (await call('GET', '/api/konten')).body;
-  assert.equal(after.draft, false);
-  assert.equal(after.latar.lead, 'Lead baru');
-  assert.deepEqual(after.latar.paragraf, ['Paragraf **satu**', 'Paragraf dua']);
-  assert.equal(after.analisis.akses.baris[0].persen, 100, 'persen dibatasi 0 sampai 100');
-  assert.equal(after.liar, undefined, 'kunci di luar templat dibuang');
-  assert.ok(after.penutup.referensi.length > 0, 'bagian yang tidak dikirim tetap utuh');
+  const opal = r.body.unit.at(-1);
+  assert.equal(opal.lb, 84.5);
+  assert.deepEqual(opal.ruang, ['Lantai 1: ruang tamu', 'Lantai 2: 3 kamar']);
+
+  const pub = (await call('GET', '/api/vazza')).body;
+  assert.equal(pub.konten.judul, 'WebGIS Uji');
+  assert.equal(pub.konten.unit[0].denah, t.body.url);
+  assert.equal(pub.konten.brosur.tempat.length, 1);
+  assert.equal((await fetch(fileUrl(t.body.url))).status, 200);
+
+  // ganti denah ke file bawaan: unggahan lama ikut dihapus
+  baru.unit[0].denah = 'assets/pearl-denah.png';
+  assert.equal((await call('PUT', '/api/admin/vazza/konten', baru)).status, 200);
+  assert.equal((await fetch(fileUrl(t.body.url))).status, 404, 'gambar yang tidak dipakai lagi dihapus');
 });
 
 test('raster: validasi batas koordinat', async () => {
@@ -205,7 +188,7 @@ test('raster: validasi batas koordinat', async () => {
 test('Vazza: data awal dari file OSM, pengaturan, dan CRUD fasilitas survei', async () => {
   const pub = await call('GET', '/api/vazza');
   assert.equal(pub.status, 200, JSON.stringify(pub.body));
-  assert.ok(pub.body.fasilitas.length > 100, 'fasilitas awal terisi dari frontend/vazza/fasilitas-osm.js');
+  assert.ok(pub.body.fasilitas.length > 100, 'fasilitas awal terisi dari frontend/js/fasilitas-osm.js');
   assert.equal(pub.body.pengaturan.pusat.lat, -6.257708);
   assert.equal(pub.body.pengaturan.wilayah.kelurahan, 'Pondok Kacang Barat');
   const f0 = pub.body.fasilitas[0];

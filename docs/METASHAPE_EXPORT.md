@@ -4,9 +4,9 @@ Web ini memakai tiga luaran Metashape:
 
 | Luaran | Dipakai di | Format untuk web | Konfigurasi |
 |---|---|---|---|
-| Model 3D rumah | Bagian "Model 3D" (model-viewer) | `.glb` | `frontend/data/models.json` |
-| Ortomosaik | Lapisan peta "Ortomosaik" | PNG/JPEG + batas koordinat, atau tile `{z}/{x}/{y}` | `frontend/data/rasters.json` |
-| DEM / DSM | Lapisan peta "DEM / elevasi" | PNG berwarna + batas koordinat | `frontend/data/rasters.json` |
+| Model 3D rumah | Bagian "Model 3D" (model-viewer) | `.glb` | admin, menu Model 3D |
+| Ortomosaik | Lapisan peta "Ortomosaik" | PNG/JPEG + batas koordinat, atau tile `{z}/{x}/{y}` | admin, menu Foto udara |
+| DEM / DSM | Lapisan peta "DEM / elevasi" | PNG berwarna + batas koordinat | admin, menu Foto udara |
 
 Nama menu di bawah mengikuti Metashape versi 2.x. Di versi 1.x, langkah "Build Point Cloud" bernama "Build Dense Cloud". Kalau menu di versi yang dipakai berbeda, cek manual resmi di https://www.agisoft.com/downloads/user-manuals/
 

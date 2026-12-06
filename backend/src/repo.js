@@ -1,18 +1,15 @@
 /**
- * Akses data + validasi. Bentuk keluaran sama persis dengan file di frontend/data
- * (lihat docs/API_CONTRACT.md) supaya front end tidak perlu diubah.
+ * Akses data + validasi untuk identitas, model 3D, dan foto udara (lihat docs/API_CONTRACT.md).
  * Semua fungsi async karena penyimpanannya bisa SQLite (lokal) atau Supabase (online).
  */
 const { getStore } = require('./store');
 const { DEFAULT_IDENTITAS, ensureSeeded } = require('./seed');
-const { cleanKonten, defaultKonten } = require('./konten');
 
 const db = () => getStore();
 class ValidationError extends Error {
   constructor(msg) { super(msg); this.status = 400; }
 }
 
-const TIPE = ['rumah', 'ruko', 'kavling'];
 const str = (v, max = 300) => (v === undefined || v === null || String(v).trim() === '') ? null : String(v).trim().slice(0, max);
 function num(v, label, { required = false, min = -Infinity, max = Infinity, desimal = false } = {}) {
   if (v === undefined || v === null || v === '') {
@@ -49,116 +46,6 @@ async function updateIdentity(body) {
   return cur;
 }
 
-// ======================= KONTEN ARTIKEL =======================
-async function getKonten() {
-  await ensureSeeded();
-  return cleanKonten((await db().getSetting('konten')) || defaultKonten());
-}
-async function updateKonten(body) {
-  const k = cleanKonten(body || {});
-  await db().setSetting('konten', k);
-  return k;
-}
-
-// ======================= LISTING =======================
-const LISTING_COLS = ['id', 'nama', 'tipe', 'tahun', 'zona', 'lat', 'lng', 'luas_tanah', 'luas_bangunan', 'harga_m2', 'harga_total'];
-
-function cleanListing(b, existingId) {
-  const tipe = str(b.tipe)?.toLowerCase();
-  if (!TIPE.includes(tipe)) throw new ValidationError('Jenis harus rumah, ruko, atau kavling.');
-  const d = {
-    id: existingId || safeId(b.id, 'LS'),
-    nama: str(b.nama, 150) || (() => { throw new ValidationError('Nama wajib diisi.'); })(),
-    tipe,
-    tahun: num(b.tahun, 'Tahun', { required: true, min: 1990, max: 2100 }),
-    zona: str(b.zona, 60),
-    lat: num(b.lat, 'Latitude', { required: true, min: -90, max: 90, desimal: true }),
-    lng: num(b.lng, 'Longitude', { required: true, min: -180, max: 180, desimal: true }),
-    luas_tanah: num(b.luas_tanah, 'Luas tanah', { required: true, min: 1 }),
-    luas_bangunan: num(b.luas_bangunan, 'Luas bangunan', { min: 0 }) || 0,
-    harga_m2: num(b.harga_m2, 'Harga per m²', { min: 0 }),
-    harga_total: num(b.harga_total, 'Harga total', { min: 0 }),
-  };
-  // Salah satu harga cukup diisi, yang lain dihitung otomatis dari luas tanah
-  if (d.harga_m2 == null && d.harga_total == null) throw new ValidationError('Isi harga per m² atau harga total.');
-  if (d.harga_m2 == null) d.harga_m2 = Math.round(d.harga_total / d.luas_tanah);
-  if (d.harga_total == null) d.harga_total = Math.round(d.harga_m2 * d.luas_tanah);
-  return d;
-}
-
-async function listListings() {
-  await ensureSeeded();
-  return (await db().list('listings')).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-}
-async function createListing(b) {
-  const d = cleanListing(b);
-  await ensureSeeded();
-  if (await db().get('listings', d.id)) throw new ValidationError(`ID ${d.id} sudah dipakai.`);
-  return db().upsert('listings', d);
-}
-async function updateListing(id, b) {
-  if (!(await db().get('listings', id))) return null;
-  return db().upsert('listings', cleanListing(b, id));
-}
-async function deleteListing(id) {
-  return db().remove('listings', id);
-}
-/** Import banyak baris sekaligus. mode: 'append' (tambah/perbarui) | 'replace' (hapus semua dulu) */
-async function importListings(rows, mode) {
-  const errors = [];
-  const clean = [];
-  rows.forEach((r, i) => {
-    try { clean.push(cleanListing(r)); } catch (e) { errors.push(`Baris ${i + 2}: ${e.message}`); }
-  });
-  if (errors.length) throw new ValidationError(`Import dibatalkan, ada ${errors.length} baris bermasalah:\n` + errors.slice(0, 15).join('\n'));
-  const ids = new Set();
-  for (const d of clean) {
-    if (ids.has(d.id)) throw new ValidationError(`Import dibatalkan, ID ${d.id} muncul lebih dari sekali di file.`);
-    ids.add(d.id);
-  }
-  await ensureSeeded();
-  return db().importListings(clean, mode === 'replace');
-}
-
-// ======================= GRID =======================
-async function getGrid() {
-  await ensureSeeded();
-  return (await db().getSetting('grid')) || { type: 'FeatureCollection', meta: { tahun: [], tipe: TIPE }, features: [] };
-}
-/** Validasi GeoJSON grid: tiap fitur wajib punya properties.harga_m2[tipe][tahun]. */
-async function setGrid(gj) {
-  if (!gj || gj.type !== 'FeatureCollection' || !Array.isArray(gj.features) || !gj.features.length) {
-    throw new ValidationError('File harus GeoJSON FeatureCollection dan berisi minimal satu fitur.');
-  }
-  const years = new Set();
-  gj.features.forEach((f, i) => {
-    const g = f.geometry?.type;
-    if (g !== 'Polygon' && g !== 'MultiPolygon') throw new ValidationError(`Fitur ke-${i + 1} harus Polygon/MultiPolygon.`);
-    const p = f.properties || (f.properties = {});
-    p.id = str(p.id, 40) || `HX-${String(i + 1).padStart(3, '0')}`;
-    p.zona = str(p.zona, 60) || '-';
-    p.jumlah_listing = Number(p.jumlah_listing) || 0;
-    if (!p.harga_m2 || typeof p.harga_m2 !== 'object') throw new ValidationError(`Fitur ${p.id}: properti harga_m2 tidak ada.`);
-    for (const t of TIPE) {
-      const per = p.harga_m2[t];
-      if (!per || typeof per !== 'object') throw new ValidationError(`Fitur ${p.id}: harga_m2.${t} tidak ada.`);
-      Object.entries(per).forEach(([y, v]) => {
-        if (!/^\d{4}$/.test(y)) throw new ValidationError(`Fitur ${p.id}: tahun "${y}" tidak valid.`);
-        if (v !== null && !Number.isFinite(Number(v))) throw new ValidationError(`Fitur ${p.id}: harga ${t} ${y} bukan angka.`);
-        years.add(Number(y));
-      });
-    }
-  });
-  const tahun = [...years].sort((a, b) => a - b);
-  const out = {
-    type: 'FeatureCollection',
-    meta: { ...(gj.meta || {}), tahun, tipe: TIPE, diperbarui: new Date().toISOString().slice(0, 10) },
-    features: gj.features,
-  };
-  await db().setSetting('grid', out);
-  return { jumlah: out.features.length, tahun };
-}
-
 // ======================= MODEL 3D =======================
 function rowToModel(r) {
   return {
@@ -186,7 +73,7 @@ function cleanModel(b, existing) {
     poster: str(b.poster, 500),
     lat: num(b.lat, 'Latitude', { required: true, min: -90, max: 90, desimal: true }),
     lng: num(b.lng, 'Longitude', { required: true, min: -180, max: 180, desimal: true }),
-    tipe: TIPE.includes(b.tipe) ? b.tipe : null,
+    tipe: str(b.tipe, 60), // tipe unit, misalnya Pearl
     deskripsi: str(b.deskripsi, 2000),
     akuisisi: {
       tanggal: str(ak.tanggal, 30), wahana: str(ak.wahana, 100),
@@ -268,10 +155,8 @@ async function deleteRaster(id) {
 }
 
 module.exports = {
-  ValidationError, TIPE, LISTING_COLS,
-  getIdentity, updateIdentity, getKonten, updateKonten,
-  listListings, createListing, updateListing, deleteListing, importListings,
-  getGrid, setGrid,
+  ValidationError, num,
+  getIdentity, updateIdentity,
   listModels, getModel, cleanModel, saveModel, deleteModel,
   listRasters, getRaster, cleanRaster, saveRaster, deleteRaster,
 };

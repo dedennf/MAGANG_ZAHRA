@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Ambil fasilitas publik di sekitar Vazza Living dari OpenStreetMap (Overpass API)
- * lalu tulis ke frontend/vazza/fasilitas-osm.js (data cadangan bila server tidak bisa diakses).
+ * lalu tulis ke frontend/js/fasilitas-osm.js (data cadangan bila server tidak bisa diakses).
  *
  *   node scripts/ambil-osm.js            (radius bawaan 5000 m)
  *   node scripts/ambil-osm.js --radius 3000
@@ -18,7 +18,7 @@ const { DEFAULT_VAZZA } = require('../backend/src/vazza');
 const CENTER = [DEFAULT_VAZZA.pusat.lat, DEFAULT_VAZZA.pusat.lng];
 const arg = process.argv.indexOf('--radius');
 const RADIUS = arg > 0 ? Number(process.argv[arg + 1]) : 5000;
-const OUT = path.join(__dirname, '..', 'frontend', 'vazza', 'fasilitas-osm.js');
+const OUT = path.join(__dirname, '..', 'frontend', 'js', 'fasilitas-osm.js');
 
 (async () => {
   const { json, url } = await fetchOverpass(buildQuery(CENTER, RADIUS), { totalMs: 300000, log: console.warn });
