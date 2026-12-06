@@ -6,7 +6,7 @@
 const TYPE = { BYTE: 1, ASCII: 2, SHORT: 3, LONG: 4, DOUBLE: 12 };
 const SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 12: 8 };
 
-function writeGeoTiff({ width, height, bands, float = false, geo = null, nodata = null }) {
+function writeGeoTiff({ width, height, bands, float = false, geo = null, nodata = null, photometric = null, colorMap = null }) {
   const spp = bands.length;
   const bps = float ? 4 : 1;
   const pixels = Buffer.alloc(width * height * spp * bps);
@@ -22,7 +22,7 @@ function writeGeoTiff({ width, height, bands, float = false, geo = null, nodata 
     [257, TYPE.LONG, [height]],
     [258, TYPE.SHORT, Array(spp).fill(bps * 8)],
     [259, TYPE.SHORT, [1]],
-    [262, TYPE.SHORT, [spp >= 3 ? 2 : 1]],
+    [262, TYPE.SHORT, [photometric ?? (spp >= 3 ? 2 : 1)]],
     [273, TYPE.LONG, [0]], // diisi belakangan
     [277, TYPE.SHORT, [spp]],
     [278, TYPE.LONG, [height]],
@@ -30,6 +30,7 @@ function writeGeoTiff({ width, height, bands, float = false, geo = null, nodata 
     [284, TYPE.SHORT, [1]],
   ];
   if (spp === 4 || spp === 2) tags.push([338, TYPE.SHORT, [2]]);
+  if (colorMap) tags.push([320, TYPE.SHORT, colorMap]);
   tags.push([339, TYPE.SHORT, Array(spp).fill(float ? 3 : 1)]);
   if (geo) {
     tags.push([33550, TYPE.DOUBLE, [geo.res[0], geo.res[1], 0]]);
