@@ -1,13 +1,13 @@
 /**
  * DATA CONTOH untuk prototipe UI. Bukan data resmi.
- * - Titik pusat Vazza Living adalah perkiraan di kawasan Graha Raya, akan diganti koordinat resmi.
+ * - Titik pusat Vazza Living: -6.257708, 106.684198.
  * - Nama dan posisi fasilitas dibuat acak (generator berbenih, hasil selalu sama).
  * - Tipe Pearl dari brosur resmi. Tipe lain dari listing publik, perlu verifikasi PT Jaya Real Property.
  * - Semua jarak dihitung garis lurus (haversine) dari CENTER.
  */
 (function () {
   'use strict';
-  const CENTER = [-6.2395, 106.6765];
+  const CENTER = [-6.257708, 106.684198]; // lokasi Vazza Living, koordinat dari tim
 
   const CATEGORIES = [
     { id: 'transportasi', label: 'Transportasi', color: '#2563eb', icon: 'M4 16V6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v10a2 2 0 0 1-1 1.7V20h-2.5v-2h-9v2H5v-2.3A2 2 0 0 1 4 16Zm2-9v4h12V7H6Zm1.5 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm9 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z',

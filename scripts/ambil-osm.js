@@ -13,7 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const CENTER = [-6.2395, 106.6765]; // samakan dengan CENTER di frontend/vazza/vazza-data.js
+const CENTER = [-6.257708, 106.684198]; // samakan dengan CENTER di frontend/vazza/vazza-data.js
 const arg = process.argv.indexOf('--radius');
 const RADIUS = arg > 0 ? Number(process.argv[arg + 1]) : 5000;
 const SERVERS = [

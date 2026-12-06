@@ -38,6 +38,6 @@ test('tag OSM masuk ke kategori dan tipe yang benar', () => {
 });
 
 test('query memakai titik pusat dan radius', () => {
-  assert.match(QUERY, /around:5000,-6\.2395,106\.6765/);
+  assert.match(QUERY, /around:5000,-6\.257708,106\.684198/);
   assert.match(QUERY, /out center tags/);
 });

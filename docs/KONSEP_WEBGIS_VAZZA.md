@@ -221,7 +221,8 @@ Sudah diputuskan:
 - Nada web adalah **alat analisis, bukan iklan**: tidak ada tombol sales, jadwal kunjungan, atau harga. Gantinya dialog "Tentang & metode" berisi tujuan, metode, sumber data, batasan, dan keterangan output magang.
 
 Masih perlu:
-1. Pin koordinat resmi Vazza Living (titik pusat di prototipe masih perkiraan).
+1. ~~Pin koordinat resmi Vazza Living~~ Sudah: -6.257708, 106.684198. Menurut batas wilayah OSM titik ini masuk
+   Kelurahan Pondok Kacang Barat, Kecamatan Pondok Aren, jadi data demografi diambil dari BPS untuk wilayah itu.
 2. Koordinat fasilitas dari brosur, supaya bisa dijadikan titik di peta.
 3. Data fasilitas asli dari OpenStreetMap dan survei lapangan menggantikan data contoh.
    Caranya: dari folder repo jalankan `node scripts/ambil-osm.js` (butuh Node 18 ke atas dan internet).

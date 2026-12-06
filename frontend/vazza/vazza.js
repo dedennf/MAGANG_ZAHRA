@@ -29,10 +29,10 @@
     const tgl = new Date(`${SRC.diambil}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
     document.getElementById('src-fasilitas').textContent = `Sumber fasilitas: OpenStreetMap (© OpenStreetMap contributors, ODbL), diambil ${tgl}, ${SRC.jumlah.toLocaleString('id-ID')} titik dalam radius ${SRC.radius_m / 1000} km. Kelengkapan data OSM perlu dicek di lapangan.`;
     document.getElementById('about-src-fasilitas').textContent = `OpenStreetMap via Overpass API, diambil ${tgl} (lisensi ODbL)`;
-    document.getElementById('about-batas-data').textContent = 'Fasilitas berasal dari OpenStreetMap, sehingga tempat yang belum dipetakan relawan OSM tidak muncul. Titik pusat Vazza Living masih perkiraan.';
+    document.getElementById('about-batas-data').textContent = 'Fasilitas berasal dari OpenStreetMap, sehingga tempat yang belum dipetakan relawan OSM tidak muncul.';
     const pill = document.querySelector('.proto-pill');
     pill.textContent = 'Data OSM';
-    pill.title = `Fasilitas dari OpenStreetMap (${tgl}). Titik pusat dan data lingkungan masih contoh.`;
+    pill.title = `Fasilitas dari OpenStreetMap (${tgl}). Data demografi dan bencana masih contoh.`;
   }
   const RING_KEY = 'vazza.rings';
   const cleanRings = (arr) => [...new Set(arr.map(Number).filter((m) => Number.isFinite(m) && m >= LIM.min && m <= LIM.max).map(Math.round))].sort((a, b) => a - b).slice(0, LIM.count);
@@ -73,7 +73,7 @@
     className: 'home-pin', iconSize: [52, 60], iconAnchor: [26, 56],
     html: `<span class="home-pin__pulse"></span><span class="home-pin__body">${icon('M12 3 3 10v11h6.5v-6h5v6H21V10l-9-7Z', 22)}</span><span class="home-pin__label">Vazza Living</span>`,
   });
-  L.marker(D.CENTER, { icon: homeIcon, zIndexOffset: 1000, keyboard: true, title: 'Vazza Living at Graha Raya (posisi perkiraan)' })
+  L.marker(D.CENTER, { icon: homeIcon, zIndexOffset: 1000, keyboard: true, title: 'Vazza Living at Graha Raya' })
     .addTo(map).on('click', () => openTab('proyek'));
 
   // ---------- cincin radius ----------
