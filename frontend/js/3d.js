@@ -72,7 +72,7 @@
       if (n && $('#mv-size')) $('#mv-size').textContent = n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1).replace('.', ',')} MB`;
     }).catch(() => {});
   }
-  fetch('/api/models', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+  fetch('/api/models').then((r) => (r.ok ? r.json() : null)).then((j) => {
     const dekat = (j?.data || [])
       .filter((m) => m.file && Number.isFinite(m.lat) && Number.isFinite(m.lng))
       .map((m) => ({ m, d: jarak(D.CENTER, [m.lat, m.lng]) }))

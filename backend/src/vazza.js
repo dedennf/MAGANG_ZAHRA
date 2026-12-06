@@ -141,7 +141,7 @@ async function getOsmMeta() { await ensureVazza(); return (await db().getSetting
 
 async function listFasilitas({ semua = false } = {}) {
   await ensureVazza();
-  const [rows, set] = [await db().list('fasilitas'), await getSettings()];
+  const [rows, set] = await Promise.all([db().list('fasilitas'), getSettings()]);
   const c = [set.pusat.lat, set.pusat.lng];
   return rows.filter((r) => semua || r.tampil)
     .map((r) => ({ r, d: osm.haversine(c, [r.lat, r.lng]) }))
@@ -230,13 +230,19 @@ function pembuatDari(id) {
 async function getPublic() {
   const repo = require('./repo');
   const konten = require('./konten');
-  const pengaturan = await getSettings().catch(async () => ({ ...DEFAULT_VAZZA, ...((await db().getSetting('vazza')) || {}) }));
-  const [kontenWeb, identitas] = [await konten.getKonten(), await repo.getIdentity()];
-  let fasilitas = [], sumber = null;
-  try { [fasilitas, sumber] = [await listFasilitas(), await getOsmMeta()]; } catch (e) {
-    if (!e.expose) console.error('[WebGIS Vazza] Fasilitas belum bisa dibaca:', e.message);
-  }
-  const inarisk = await getInarisk().catch(() => readStaticInarisk());
+  // Semua bacaan dijalankan bersamaan: di Vercel tiap bacaan Supabase adalah satu perjalanan jaringan,
+  // jadi menunggu satu per satu membuat peta lama kosong.
+  const [pengaturan, kontenWeb, identitas, fas, inarisk] = await Promise.all([
+    getSettings().catch(async () => ({ ...DEFAULT_VAZZA, ...((await db().getSetting('vazza')) || {}) })),
+    konten.getKonten(),
+    repo.getIdentity(),
+    Promise.all([listFasilitas(), getOsmMeta()]).catch((e) => {
+      if (!e.expose) console.error('[WebGIS Vazza] Fasilitas belum bisa dibaca:', e.message);
+      return [[], null];
+    }),
+    getInarisk().catch(() => readStaticInarisk()),
+  ]);
+  const [fasilitas, sumber] = fas;
   return { meta: { osm: sumber, jumlah: fasilitas.length }, pengaturan, konten: kontenWeb, pembuat: pembuatDari(identitas), inarisk, fasilitas };
 }
 
