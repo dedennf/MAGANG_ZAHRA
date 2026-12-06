@@ -199,6 +199,7 @@
     mdl.hotspots = m ? structuredClone(m.hotspots || []) : [];
     setPicking(false);
     formM.reset();
+    mdl.siap = null; konvStatus(''); $('#model-atas-f').hidden = true;
     $('#model-error').textContent = '';
     $('#model-form-title').textContent = m ? `Ubah ${m.nama}` : 'Tambah model';
     $('#btn-del-model').hidden = !m;
@@ -227,10 +228,55 @@
     if (src) mv.src = src; else mv.removeAttribute('src');
     $('#mv-hint').textContent = src ? '' : 'Pilih file .glb untuk melihat pratinjau.';
   }
-  formM.file.addEventListener('change', () => {
-    const f = formM.file.files[0]; if (!f) return;
-    const u = URL.createObjectURL(f); setModelSrc(u); mdl.localUrl = u;
-  });
+  // ---- file model: .glb langsung, atau .obj + .mtl + tekstur diubah dulu menjadi .glb ----
+  const konvStatus = (html, err) => { const el = $('#model-konversi'); el.hidden = !html; el.innerHTML = html || ''; el.className = `f--wide small${err ? ' form-error' : ''}`; };
+  async function siapkanModel() {
+    mdl.siap = null;
+    konvStatus('');
+    const fs = window.ObjKeGlb.pilahFile(formM.file.files);
+    $('#model-atas-f').hidden = !fs.obj.length;
+    if (!formM.file.files.length) return;
+    if (fs.glb) {
+      mdl.siap = fs.glb;
+      const u = URL.createObjectURL(fs.glb); setModelSrc(u); mdl.localUrl = u;
+      return;
+    }
+    if (fs.obj.length !== 1) { konvStatus(fs.obj.length ? 'Pilih satu file .obj saja.' : 'Belum ada file .glb atau .obj di antara file yang dipilih.', true); return; }
+    konvStatus('Mengubah OBJ menjadi GLB... (model besar bisa butuh beberapa detik)');
+    await new Promise((r) => setTimeout(r, 30));
+    try {
+      const [obj, mtl] = await Promise.all([fs.obj[0].arrayBuffer(), fs.mtl[0] ? fs.mtl[0].text() : null]);
+      const gambar = {};
+      for (const g of fs.gambar) gambar[g.name] = new Uint8Array(await g.arrayBuffer());
+      const { glb, info } = window.ObjKeGlb.konversi({ obj, mtl, gambar, atasZ: formM.atas.value === 'z' });
+      const nama = fs.obj[0].name.replace(/\.obj$/i, '') + '.glb';
+      mdl.siap = new File([glb], nama, { type: 'model/gltf-binary' });
+      const u = URL.createObjectURL(mdl.siap); setModelSrc(u); mdl.localUrl = u;
+      const mb = glb.byteLength / 1048576;
+      if (!formM.ak_jumlah_face.value) formM.ak_jumlah_face.value = info.segitiga;
+      // koordinat UTM 48S (model bergeoreferensi): isi lokasi model otomatis
+      let lokasi = '';
+      const [px, py] = info.pusat;
+      if (px > 100000 && px < 900000 && py > 8.9e6 && py < 1e7 && window.FotoUdara) {
+        const [lat, lng] = window.FotoUdara.utmInverse(px, py, 48, true);
+        if (Math.abs(lat - CENTER[0]) < 1 && Math.abs(lng - CENTER[1]) < 1) {
+          formM.lat.value = r6(lat); formM.lng.value = r6(lng); pickerM && pickerM.set(lat, lng);
+          lokasi = ' Lokasi diisi otomatis dari koordinat UTM 48S model.';
+        }
+      }
+      const peringatan = [];
+      if (!fs.mtl.length) peringatan.push('File .mtl tidak ikut dipilih, jadi tekstur tidak dipasang.');
+      if (info.hilang.length) peringatan.push(`Tekstur belum ikut dipilih: ${info.hilang.map(esc).join(', ')}.`);
+      if (mb > 50) peringatan.push('Ukuran lebih dari 50 MB, bisa ditolak penyimpanan online (paket gratis Supabase). Kurangi jumlah segitiga di Metashape (Tools > Mesh > Decimate Mesh) atau perkecil ukuran tekstur saat Build Texture, lalu ekspor ulang.');
+      konvStatus(`Siap diunggah: ${esc(nama)}, ${info.segitiga.toLocaleString('id-ID')} segitiga, ${info.tekstur} tekstur, ukuran model ${info.ukuran.map((v) => v.toLocaleString('id-ID', { maximumFractionDigits: 1 })).join(' x ')} m, file ${mb >= 1 ? `${mb.toLocaleString('id-ID', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(glb.byteLength / 1024))} KB`}.${lokasi}`
+        + (peringatan.length ? `<br><b class="form-error">${peringatan.join(' ')}</b>` : ''));
+    } catch (err) {
+      mdl.siap = null;
+      konvStatus(`OBJ belum bisa diubah: ${esc(err.message)}`, true);
+    }
+  }
+  formM.file.addEventListener('change', siapkanModel);
+  formM.atas.addEventListener('change', siapkanModel);
 
   // ---- label (hotspot) ----
   function renderHotspots() {
@@ -288,7 +334,8 @@
     e.preventDefault();
     $('#model-error').textContent = '';
     const f = formM;
-    if (!mdl.editing && !f.file.files[0]) { $('#model-error').textContent = 'File model (.glb) wajib diunggah.'; return; }
+    if (f.file.files.length && !mdl.siap) { $('#model-error').textContent = 'File model belum siap. Periksa keterangan di bawah pilihan file.'; return; }
+    if (!mdl.editing && !mdl.siap) { $('#model-error').textContent = 'File model (.glb atau .obj + .mtl + tekstur) wajib dipilih.'; return; }
     const data = {
       id: f.id.value.trim() || undefined, nama: f.nama.value, tipe: f.tipe.value, deskripsi: f.deskripsi.value,
       lat: num(f.lat.value), lng: num(f.lng.value),
@@ -299,7 +346,7 @@
     const prog = (p) => { $('span', bar).style.width = p * 100 + '%'; };
     try {
       const cur = mdl.all.find((m) => m.id === mdl.editing);
-      data.file = f.file.files[0] ? (await uploadFile(f.file.files[0], 'model', prog)).url : cur?.file;
+      data.file = mdl.siap ? (await uploadFile(mdl.siap, 'model', prog)).url : cur?.file;
       data.poster = f.poster.files[0] ? (await uploadFile(f.poster.files[0], 'poster')).url : (cur?.poster || null);
       const url = mdl.editing ? `/models/${encodeURIComponent(mdl.editing)}` : '/models';
       const saved = await api(mdl.editing ? 'PUT' : 'POST', url, data);

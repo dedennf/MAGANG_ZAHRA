@@ -110,7 +110,7 @@ npm start</pre>
       <!-- ---------- MODEL 3D ---------- -->
       <section class="tab" data-panel="model" hidden>
         <header class="tab__head">
-          <div><h1>Model 3D</h1><p class="muted">Model rumah hasil Agisoft Metashape (format .glb).</p></div>
+          <div><h1>Model 3D</h1><p class="muted">Model rumah hasil Agisoft Metashape: file .glb, atau .obj + .mtl + tekstur .jpg yang diubah otomatis menjadi .glb.</p></div>
           <div class="tab__actions"><button class="btn btn--sm" type="button" id="btn-add-model">+ Tambah model</button></div>
         </header>
         <div class="list-cards" id="model-list"></div>
@@ -127,7 +127,10 @@ npm start</pre>
                 <label class="f"><span>Tipe unit</span><input name="tipe" maxlength="60" list="unit-list" placeholder="misalnya Pearl" /></label>
                 <label class="f f--wide"><span>Nama model *</span><input name="nama" required maxlength="150" /></label>
                 <label class="f f--wide"><span>Deskripsi</span><textarea name="deskripsi" rows="3" maxlength="2000"></textarea></label>
-                <label class="f f--wide"><span>File model (.glb) <em id="model-file-note" class="muted small"></em></span><input type="file" name="file" accept=".glb" /></label>
+                <label class="f f--wide"><span>File model <em id="model-file-note" class="muted small"></em></span><input type="file" name="file" accept=".glb,.obj,.mtl,.jpg,.jpeg,.png" multiple /></label>
+                <p class="f--wide muted small" style="margin:-.3rem 0 0">Pilih satu file .glb, atau pilih sekaligus file .obj, .mtl, dan semua tekstur .jpg hasil ekspor Metashape (tahan Ctrl/Cmd untuk memilih beberapa file). OBJ diubah menjadi .glb di browser ini sebelum diunggah.</p>
+                <label class="f f--wide" id="model-atas-f" hidden><span>Arah atas model</span><select name="atas"><option value="z">Sumbu Z ke atas (bawaan Metashape)</option><option value="y">Sumbu Y ke atas</option></select></label>
+                <p class="f--wide small" id="model-konversi" role="status" aria-live="polite" hidden></p>
                 <label class="f f--wide"><span>Gambar poster (opsional, tampil saat memuat)</span><input type="file" name="poster" accept=".jpg,.jpeg,.png,.webp" /></label>
               </div>
               <fieldset class="fs"><legend>Data pemotretan</legend>
@@ -409,6 +412,7 @@ npm start</pre>
   <script src="../vendor/geotiff/geotiff.min.js"></script>
   <script src="../js/foto-udara.js"></script>
   <script src="../js/inarisk-ambil.js"></script>
+  <script src="../js/obj-ke-glb.js"></script>
   <script src="admin.js"></script>
 </body>
 </html>
