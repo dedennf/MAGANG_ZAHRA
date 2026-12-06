@@ -91,8 +91,8 @@
   // Pearl: dari brosur resmi (denah 5 x 12, LT 60, LB 69, carport 1, KM 2, KT 2). Tipe lain: listing publik, perlu verifikasi.
   const UNITS = [
     { nama: 'Pearl', lt: 60, lb: 69, kt: 2, km: 2, carport: 1, dimensi: '5 x 12', lantai: 2, unggulan: true,
-      denah: 'assets/pearl-denah.webp', foto: 'assets/pearl-fasad.webp',
-      ruang: ['Lantai 1: carport, ruang tamu, ruang makan, dapur, kamar mandi, taman belakang', 'Lantai 2: 2 kamar tidur, kamar mandi, balkon/ruang terbuka depan'] },
+      denah: 'assets/pearl-denah.png', foto: 'assets/pearl-fasad.webp',
+      ruang: ['Lantai 1: carport, ruang tamu, ruang makan, dapur, kamar mandi, taman belakang', 'Lantai 2: 2 kamar tidur, kamar mandi, area terbuka di atas carport'] },
     { nama: 'Ruby', lt: 72, lb: 83, kt: 3, km: 2 },
     { nama: 'Jewell', lt: 85, lb: 112, kt: 3, km: 3 },
     { nama: 'Sapphire', lt: 90, lb: 112, kt: 3, km: 3 },
