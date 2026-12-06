@@ -153,13 +153,22 @@ npm start</pre>
             </div>
             <div class="stack">
               <div class="mv-box">
-                <model-viewer id="mv-admin" camera-controls touch-action="pan-y" shadow-intensity="1" environment-image="neutral" alt="Pratinjau model"></model-viewer>
+                <model-viewer id="mv-admin" camera-controls min-camera-orbit="auto auto 0.5m" max-camera-orbit="auto auto 2000m" touch-action="pan-y" shadow-intensity="1" environment-image="neutral" alt="Pratinjau model"></model-viewer>
                 <p class="mv-box__hint" id="mv-hint">Pilih file .glb untuk melihat pratinjau.</p>
               </div>
               <fieldset class="fs"><legend>Label pada model</legend>
                 <p class="muted small">Tekan tombol di bawah, lalu klik bagian model yang ingin diberi label.</p>
                 <button class="btn btn--ghost btn--sm" type="button" id="btn-add-hotspot" aria-pressed="false">+ Tambah label dengan klik model</button>
                 <ol class="hs-list" id="hs-list"></ol>
+              </fieldset>
+              <fieldset class="fs"><legend>Titik putar kamera</legend>
+                <p class="muted small">Klik objek utama (misalnya atap rumah) supaya model berputar mengelilinginya di halaman 3D. Setelah itu putar dan perbesar pratinjau sampai pas, lalu simpan sudut pandangnya.</p>
+                <div class="btn-row">
+                  <button class="btn btn--ghost btn--sm" type="button" id="btn-cam-target" aria-pressed="false">Pilih titik putar dengan klik model</button>
+                  <button class="btn btn--ghost btn--sm" type="button" id="btn-cam-view">Simpan sudut pandang sekarang</button>
+                  <button class="icon-btn" type="button" id="btn-cam-reset">Kembalikan otomatis</button>
+                </div>
+                <p class="small" id="cam-status" aria-live="polite"></p>
               </fieldset>
             </div>
           </div>

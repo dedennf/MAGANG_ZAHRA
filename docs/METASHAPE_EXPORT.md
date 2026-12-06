@@ -26,6 +26,9 @@ Nama menu di bawah mengikuti Metashape versi 2.x. Di versi 1.x, langkah "Build P
    (tahan Ctrl/Cmd). Browser mengubahnya menjadi satu file `.glb` (tekstur ikut di dalamnya), menampilkan
    pratinjau, lalu mengunggahnya saat disimpan. Bila model diekspor dalam koordinat UTM 48S, lokasi model
    di peta terisi otomatis. Bila model tampil rebah, ganti *Arah atas model* ke sumbu Y.
+   Agar kamera di halaman 3D berputar mengelilingi rumah (bukan tengah seluruh area hasil foto), tekan
+   **Pilih titik putar dengan klik model** lalu klik objek utama. Putar dan perbesar pratinjau sampai pas,
+   lalu tekan **Simpan sudut pandang sekarang** sebelum menyimpan model.
    Versi Metashape yang menyediakan **glTF Binary (*.glb)** juga bisa langsung diunggah sebagai satu file `.glb`.
 5. Batas penyimpanan online (paket gratis Supabase) 50 MB per file. Kalau lebih, kurangi face (langkah 2)
    atau perkecil ukuran tekstur saat **Workflow > Build Texture**, lalu ekspor ulang.

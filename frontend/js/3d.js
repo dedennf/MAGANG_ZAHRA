@@ -37,6 +37,12 @@
   };
   const fmtTgl = (t) => { const d = new Date(`${t}T00:00:00`); return Number.isNaN(+d) ? t : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }); };
   function showModel(m) {
+    // titik putar dan sudut awal dari admin: kamera mengorbit objek utama, bukan tengah seluruh model
+    const k = m.kamera || {};
+    START.target = k.target || 'auto auto auto';
+    if (k.orbit) START.orbit = k.orbit;
+    START.fov = k.fov || 'auto';
+    mv.cameraTarget = START.target; mv.cameraOrbit = START.orbit; mv.fieldOfView = START.fov;
     mv.src = absUrl(m.file);
     if (m.poster) mv.poster = absUrl(m.poster);
     mv.alt = `Model 3D ${m.nama}`;
