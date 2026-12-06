@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
-const must = ['frontend/index.html', 'frontend/3d.html', 'frontend/js/fasilitas-osm.js', 'api/index.js', 'backend/src/app.js'];
+const must = ['frontend/index.html', 'frontend/3d.html', 'frontend/js/fasilitas-osm.js', 'frontend/js/inarisk.js', 'api/index.js', 'backend/src/app.js'];
 const missing = must.filter((f) => !fs.existsSync(path.join(root, f)));
 if (missing.length) {
   console.error('File wajib tidak ditemukan:', missing.join(', '));

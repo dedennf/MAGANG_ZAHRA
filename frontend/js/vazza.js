@@ -195,16 +195,65 @@
   function clearSelection() { state.selected = null; lineLayer.clearLayers(); $$('[data-fac].is-selected').forEach((el) => el.classList.remove('is-selected')); drawFacilities(); }
   map.on('click', clearSelection);
 
-  // ---------- lapisan contoh ----------
-  const FLOOD_C = { 1: '#1a7f37', 2: '#5fb34a', 3: '#f2b632', 4: '#ea6a47', 5: '#b42318' };
-  const floodLayer = L.layerGroup(D.FLOOD.map((z) => L.polygon(z.poly, { color: FLOOD_C[z.kelas], weight: 1, fillColor: FLOOD_C[z.kelas], fillOpacity: 0.42 }).bindTooltip(`Bahaya banjir: ${z.label} (contoh)`, { sticky: true })));
+  // ---------- bahaya banjir inaRISK BNPB (cuplikan grid 100 m) ----------
+  const IR = D.INARISK && D.INARISK.grid ? D.INARISK : null;
+  const RISK_C = { 0: '#cbd5e1', 1: '#38a169', 2: '#f2b632', 3: '#d64545' };
+  const RISK_L = ['Tidak terpetakan', 'Rendah', 'Sedang', 'Tinggi'];
+  let floodLayer = L.layerGroup();
+  if (IR) {
+    const { sisi, dlat, dlng, kelas } = IR.grid;
+    const [la, lo] = IR.pusat, n = (sisi - 1) / 2;
+    const cv = document.createElement('canvas'); cv.width = cv.height = sisi;
+    const cx = cv.getContext('2d'), im = cx.createImageData(sisi, sisi);
+    const rgb = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+    for (let i = 0; i < kelas.length; i++) {
+      const k = kelas[i]; if (k < '1' || k > '3') continue;
+      const [r, g, b] = rgb(RISK_C[k]); im.data.set([r, g, b, 255], i * 4);
+    }
+    cx.putImageData(im, 0, 0);
+    floodLayer = L.imageOverlay(cv.toDataURL(), [[la - (n + 0.5) * dlat, lo - (n + 0.5) * dlng], [la + (n + 0.5) * dlat, lo + (n + 0.5) * dlng]],
+      { opacity: 0.5, className: 'pixelated', interactive: false, alt: 'Indeks bahaya banjir inaRISK' });
+  }
+  /** Persentase luas tiap kelas di dalam lingkaran radius r (meter). */
+  function riskStats(r) {
+    const out = [0, 0, 0, 0];
+    if (!IR) return out;
+    const { sisi, kelas } = IR.grid, n = (sisi - 1) / 2, s = IR.step_m;
+    for (let i = 0; i < kelas.length; i++) {
+      const k = kelas[i]; if (k === ' ') continue;
+      const dx = ((i % sisi) - n) * s, dy = (n - Math.floor(i / sisi)) * s;
+      if (dx * dx + dy * dy <= r * r) out[+k]++;
+    }
+    return out;
+  }
+  const badge = (k) => (k === null || k === undefined ? '<b class="muted">gagal diambil</b>' : `<b class="lvl lvl--r${k}">${RISK_L[k]}</b>`);
+  function renderRisk() {
+    if (!IR) {
+      $('#risk-titik').innerHTML = '<li><span>Data inaRISK belum tersedia</span></li>';
+      ['#risk-bar', '#risk-legend', '.risk-sub'].forEach((s) => { $(s).hidden = true; });
+      $('#risk-tag').textContent = 'belum ada data';
+      return;
+    }
+    $('#risk-titik').innerHTML = (IR.titik || []).map((t) => `<li><span>${esc(t.label)}${t.nilai !== null && t.nilai !== undefined ? ` <small class="muted">indeks ${t.nilai.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</small>` : ''}</span>${badge(t.kelas)}</li>`).join('');
+    const r = Math.min(state.ring, IR.radius_m);
+    $('#risk-r').textContent = fmtDist(r) + (state.ring > IR.radius_m ? ' (batas data)' : '');
+    const c = riskStats(r), tot = c.reduce((a, b) => a + b, 0) || 1;
+    const pct = (v) => Math.round((v / tot) * 1000) / 10;
+    const urut = [3, 2, 1, 0];
+    $('#risk-bar').innerHTML = urut.map((k) => (c[k] ? `<span style="width:${(c[k] / tot) * 100}%;background:${RISK_C[k]}"></span>` : '')).join('');
+    $('#risk-bar').setAttribute('aria-label', urut.map((k) => `${RISK_L[k]} ${nf.format(pct(c[k]))}%`).join(', '));
+    $('#risk-legend').innerHTML = urut.map((k) => `<li><i style="background:${RISK_C[k]}"></i>${RISK_L[k]}<b>${nf.format(pct(c[k]))}%</b></li>`).join('');
+    const tgl = new Date(`${IR.diambil}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    $('#risk-tag').textContent = `inaRISK, ${tgl}`;
+    $('#risk-note').textContent = `Sumber: indeks bahaya inaRISK BNPB, sel ${IR.step_m} m, diambil ${tgl}${IR.cadangan ? ' (data bawaan)' : ''}. Kelas mengikuti Kajian Risiko Bencana BNPB: rendah 0 sampai 0,333, sedang 0,334 sampai 0,666, tinggi 0,667 sampai 1. Persentase dihitung dari jumlah sel di dalam radius. Indeks menggambarkan potensi bahaya di tingkat kawasan, bukan kepastian genangan di tiap rumah.`;
+  }
   const LAYERS = { fasilitas: facLayer, cincin: ringLayer, banjir: floodLayer };
   function setLayer(id, on) {
     const lyr = LAYERS[id];
     if (on) lyr.addTo(map); else map.removeLayer(lyr);
     const cb = $(`[data-layer="${id}"]`); if (cb) cb.checked = on;
     $$(`[data-toggle-layer="${id}"]`).forEach((b) => { b.textContent = b.textContent.replace(/^(Tampilkan|Sembunyikan)/, on ? 'Sembunyikan' : 'Tampilkan'); b.setAttribute('aria-pressed', String(on)); });
-    if (id === 'banjir') { lyr.eachLayer((l) => l.bringToBack()); }
+    if (id === 'banjir' && on && lyr.bringToBack) lyr.bringToBack();
     renderLegend();
   }
   $$('[data-layer]').forEach((cb) => cb.addEventListener('change', () => setLayer(cb.dataset.layer, cb.checked)));
@@ -216,7 +265,7 @@
   }));
   function renderLegend() {
     const parts = [];
-    if (map.hasLayer(floodLayer)) parts.push(`<h4>Bahaya banjir <em>contoh</em></h4><div class="lg-row">${['Sangat rendah', 'Rendah', 'Sedang', 'Tinggi', 'Sangat tinggi'].map((t, i) => `<span><i style="background:${FLOOD_C[i + 1]}"></i>${t}</span>`).join('')}</div>`);
+    if (map.hasLayer(floodLayer)) parts.push(`<h4>Bahaya banjir <em>inaRISK BNPB</em></h4><div class="lg-row">${[1, 2, 3].map((k) => `<span><i style="background:${RISK_C[k]}"></i>${RISK_L[k]}</span>`).join('')}</div>`);
     const dem = RAS.dem;
     if (dem && map.hasLayer(dem.layer) && dem.meta.legenda) {
       const lg = dem.meta.legenda;
@@ -365,7 +414,7 @@
   function setRing(m) {
     state.ring = m;
     $$('#rings button').forEach((b) => { const on = Number(b.dataset.m) === m; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
-    drawRings(); drawFacilities(); renderPanel(); fitRing();
+    drawRings(); drawFacilities(); renderPanel(); renderRisk(); fitRing();
   }
 
   const chips = $('#chips');

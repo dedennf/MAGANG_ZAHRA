@@ -25,9 +25,21 @@ Satu paket untuk halaman peta dan halaman 3D:
     "tentang": { "tujuan": "...", "batasan": "..." }
   },
   "pembuat": { "nama": "...", "nim": "...", "prodi": "...", "kampus": "...", "tempat": "...", "divisi": "...", "periode": "...", "pembimbing": "...", "foto": null, "logo_kampus": "..." },
-  "fasilitas": [{ "id": "...", "cat": "ibadah", "type": "Masjid", "nama": "...", "lat": -6.25, "lng": 106.68, "sumber": "osm|survei|brosur", "terverifikasi": false }]
+  "fasilitas": [{ "id": "...", "cat": "ibadah", "type": "Masjid", "nama": "...", "lat": -6.25, "lng": 106.68, "sumber": "osm|survei|brosur", "terverifikasi": false }],
+  "inarisk": {
+    "sumber": "inaRISK BNPB, indeks bahaya (ArcGIS ImageServer)", "diambil": "2026-12-06", "cadangan": true,
+    "pusat": [-6.257708, 106.684198], "radius_m": 5000, "step_m": 100,
+    "grid": { "sisi": 101, "dlat": 0.000898, "dlng": 0.000904, "kelas": "   ...0123..." },
+    "titik": [{ "id": "banjir", "label": "Banjir", "layanan": "INDEKS_BAHAYA_BANJIR", "nilai": 0.333, "kelas": 1 }]
+  }
 }
 ```
+
+`inarisk` adalah cuplikan indeks bahaya inaRISK BNPB. `grid.kelas` berisi `sisi x sisi` karakter, baris pertama
+paling utara: spasi berarti di luar lingkaran radius, `0` tidak terpetakan (NoData), `1` rendah (0 sampai 0,333),
+`2` sedang (0,334 sampai 0,666), `3` tinggi (0,667 sampai 1). Grid berisi indeks bahaya banjir, sedangkan `titik`
+berisi nilai beberapa jenis bahaya tepat di titik pusat (`kelas: null` berarti gagal diambil). `cadangan: true`
+berarti data bawaan dari `frontend/js/inarisk.js`, belum pernah diperbarui lewat admin.
 
 Fasilitas hanya yang tidak disembunyikan, urut dari yang terdekat. Gambar di `konten` berupa path bawaan
 (`assets/...`) atau URL hasil unggahan. Koordinat: WGS84 (EPSG:4326).
@@ -66,6 +78,7 @@ Error dikembalikan sebagai `{ "error": "pesan" }`.
 | POST | `/vazza/fasilitas` | tambah fasilitas `{ kategori, tipe, nama, lat, lng, catatan?, tampil?, terverifikasi? }`, sumber `survei` |
 | PUT / DELETE | `/vazza/fasilitas/:id` | ubah / hapus. Fasilitas OSM yang diubah ditandai `disunting` dan tidak ditimpa pembaruan OSM |
 | POST | `/vazza/osm` | ambil ulang dari OpenStreetMap di sekitar titik pusat (maksimal sekitar 50 detik) |
+| PUT | `/vazza/inarisk` | simpan cuplikan inaRISK (bentuk sama dengan `inarisk` di atas). Data diambil oleh browser admin langsung dari `gis.bnpb.go.id` lalu dikirim ke sini. Server memeriksa titik pusat, ukuran grid, karakter kelas, dan nilai indeks 0 sampai 1, lalu mengisi tanggal dan sumber sendiri |
 | GET / PUT | `/vazza/konten` | konten halaman (bentuk sama dengan `konten` di `/api/vazza`). Gambar baru dikirim sebagai URL hasil unggahan jenis `gambar`. Gambar unggahan yang tidak dipakai lagi dihapus otomatis |
 | POST | `/models` | JSON model + `file` (URL .glb hasil unggahan) + `poster` (opsional) |
 | PUT / DELETE | `/models/:id` | kirim `file` lama bila tidak diganti, `hapus_poster: true` untuk membuang poster |

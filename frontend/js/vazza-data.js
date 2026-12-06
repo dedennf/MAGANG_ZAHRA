@@ -63,24 +63,6 @@
     }
   });
 
-  // ---------- poligon contoh ----------
-  const blob = (c, rx, ry, n = 14, jitter = 0.28) => {
-    const pts = [];
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      const k = 1 - jitter / 2 + rnd() * jitter;
-      pts.push(offset(c, Math.cos(a) * rx * k, Math.sin(a) * ry * k));
-    }
-    return pts;
-  };
-  const FLOOD = [
-    { kelas: 3, label: 'Sedang', poly: blob(offset(CENTER, 1300, -900), 650, 420) },
-    { kelas: 4, label: 'Tinggi', poly: blob(offset(CENTER, 1450, -950), 320, 220) },
-    { kelas: 3, label: 'Sedang', poly: blob(offset(CENTER, -1600, 1100), 520, 380) },
-    { kelas: 2, label: 'Rendah', poly: blob(offset(CENTER, -300, -1700), 900, 500) },
-    { kelas: 5, label: 'Sangat tinggi', poly: blob(offset(CENTER, -1700, 1150), 200, 160) },
-  ];
-
   // Cadangan konten bila server tidak bisa diakses. Bentuknya sama dengan DEFAULT_KONTEN di backend/src/konten.js.
   // Pearl dari brosur resmi (denah 5 x 12, LT 60, LB 69). Tipe lain dari listing publik, perlu verifikasi.
   const KONTEN = {
@@ -144,5 +126,5 @@
   const OSM = window.VAZZA_OSM && Array.isArray(window.VAZZA_OSM.fasilitas) && window.VAZZA_OSM.fasilitas.length ? window.VAZZA_OSM : null;
   if (OSM) RING_LIMIT.max = Math.min(RING_LIMIT.max, OSM.meta.radius_m || RING_LIMIT.max);
 
-  window.VAZZA = { CENTER, CATEGORIES, RINGS, RING_LIMIT, FACILITIES: OSM ? OSM.fasilitas : FACILITIES, SUMBER_FASILITAS: OSM ? OSM.meta : null, FLOOD, KONTEN, PEMBUAT, kredit, HOTSPOTS, DEFAULT_RING: 2000 };
+  window.VAZZA = { CENTER, CATEGORIES, RINGS, RING_LIMIT, FACILITIES: OSM ? OSM.fasilitas : FACILITIES, SUMBER_FASILITAS: OSM ? OSM.meta : null, INARISK: window.VAZZA_INARISK || null, KONTEN, PEMBUAT, kredit, HOTSPOTS, DEFAULT_RING: 2000 };
 })();
