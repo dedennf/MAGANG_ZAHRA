@@ -72,7 +72,7 @@ server lokal memakai database Supabase yang sama dengan versi online.
 | Lokasi & fasilitas | titik pusat, wilayah, ambil ulang dari OSM, perbarui indeks bahaya bencana dari inaRISK BNPB, tambah/ubah/sembunyikan fasilitas hasil survei |
 | Konten WebGIS | judul, subjudul, logo, foto dan deskripsi proyek, tipe unit + denah, tempat dari brosur + foto, teks Tentang |
 | Foto udara | unggah ortomosaik/DEM (GeoTIFF dibaca langsung di browser), batas koordinat, legenda elevasi |
-| Model 3D | unggah .glb dari Metashape, tipe unit, data pemotretan, lokasi, label (klik langsung di model) |
+| Model 3D | unggah .obj + .mtl + tekstur .jpg dari Metashape (diubah otomatis ke .glb) atau .glb, tipe unit, data pemotretan, lokasi, label (klik langsung di model) |
 | Identitas pembuat | nama, NIM, prodi, periode, pembimbing, logo kampus, foto (tampil di kredit dan "Tentang") |
 | Akun | ganti password |
 
@@ -104,6 +104,7 @@ frontend/                 # web statis (saat build Vercel disalin ke public/)
   js/jalan.js             # pohon rute terpendek dari jaringan jalan OSM (hasil scripts/ambil-jalan.js)
   js/inarisk.js           # cuplikan inaRISK BNPB cadangan (hasil scripts/ambil-inarisk.js)
   js/inarisk-ambil.js     # pengambil data inaRISK BNPB (dipakai admin, skrip, dan back end)
+  js/obj-ke-glb.js        # pengubah OBJ + MTL + tekstur Metashape menjadi GLB (dipakai admin)
   js/foto-udara.js        # pembaca GeoTIFF (dipakai peta dan admin)
   assets/ models/         # logo, foto brosur, denah, model contoh
   vendor/                 # Leaflet, geotiff.js, model-viewer (lokal, tanpa CDN)

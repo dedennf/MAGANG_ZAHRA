@@ -4,7 +4,7 @@ Web ini memakai tiga luaran Metashape:
 
 | Luaran | Dipakai di | Format untuk web | Konfigurasi |
 |---|---|---|---|
-| Model 3D rumah | Bagian "Model 3D" (model-viewer) | `.glb` | admin, menu Model 3D |
+| Model 3D rumah | Bagian "Model 3D" (model-viewer) | `.obj` + `.mtl` + `.jpg`, atau `.glb` | admin, menu Model 3D |
 | Ortomosaik | Lapisan peta "Ortomosaik" | PNG/JPEG + batas koordinat, atau tile `{z}/{x}/{y}` | admin, menu Foto udara |
 | DEM / DSM | Lapisan peta "DEM / elevasi" | PNG berwarna + batas koordinat | admin, menu Foto udara |
 
@@ -16,16 +16,19 @@ Nama menu di bawah mengikuti Metashape versi 2.x. Di versi 1.x, langkah "Build P
 3. **Build Point Cloud**, lalu **Build Mesh**, lalu **Build Texture**
 4. **Build DEM**, lalu **Build Orthomosaic**
 
-## 2. Model 3D (`.glb`)
+## 2. Model 3D (`.obj` + tekstur `.jpg`, atau `.glb`)
 1. Potong area agar hanya rumah dan halamannya (atur *Region* / hapus bagian mesh yang tidak perlu).
 2. Kurangi jumlah face supaya ringan di browser: **Tools > Mesh > Decimate Mesh**.
    Patokan untuk web: sekitar 100 ribu sampai 300 ribu face, tekstur 4096 px.
-3. **File > Export > Export Model**, pilih format **glTF Binary (*.glb)**.
-   Kalau versi Metashape tidak menyediakan glTF: ekspor **OBJ** (beserta tekstur), buka di Blender
-   (gratis), lalu **File > Export > glTF 2.0 (.glb)**.
-4. Usahakan ukuran file di bawah ~20 MB. Kalau masih besar, kompres dengan
-   `npx @gltf-transform/cli optimize input.glb output.glb --texture-compress webp`.
-5. Simpan di `frontend/models/`, lalu ubah `file`, `lat`, `lng`, dan `akuisisi` di `models.json`.
+3. **File > Export > Export Model**, pilih format **Wavefront OBJ (*.obj)** dengan tekstur JPEG.
+   Hasilnya tiga jenis file: `.obj`, `.mtl`, dan satu atau beberapa tekstur `.jpg`.
+4. Di admin, menu **Model 3D > + Tambah model**, pada isian *File model* pilih **semua file itu sekaligus**
+   (tahan Ctrl/Cmd). Browser mengubahnya menjadi satu file `.glb` (tekstur ikut di dalamnya), menampilkan
+   pratinjau, lalu mengunggahnya saat disimpan. Bila model diekspor dalam koordinat UTM 48S, lokasi model
+   di peta terisi otomatis. Bila model tampil rebah, ganti *Arah atas model* ke sumbu Y.
+   Versi Metashape yang menyediakan **glTF Binary (*.glb)** juga bisa langsung diunggah sebagai satu file `.glb`.
+5. Batas penyimpanan online (paket gratis Supabase) 50 MB per file. Kalau lebih, kurangi face (langkah 2)
+   atau perkecil ukuran tekstur saat **Workflow > Build Texture**, lalu ekspor ulang.
 6. Posisi label (hotspot) dalam koordinat model (meter). Cara termudah mendapatkannya adalah dengan
    editor resmi model-viewer (https://modelviewer.dev/editor/): buka file `.glb`, klik titik di model, lalu salin
    nilai `data-position` dan `data-normal` ke `hotspots`.
