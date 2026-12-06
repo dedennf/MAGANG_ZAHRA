@@ -33,3 +33,6 @@
   .v3__ar { right: .6rem; bottom: .6rem; }
 }
 @media (max-width: 420px) { .p3d .brand__text { display: flex; } .p3d .brand__text span { display: none; } }
+
+/* tombol atau kartu yang disembunyikan karena model belum punya label */
+.v3__tools [hidden], .v3__info [hidden] { display: none !important; }

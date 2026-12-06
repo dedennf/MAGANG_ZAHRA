@@ -7,19 +7,72 @@
   const mv = $('#mv');
   const START = { orbit: mv.getAttribute('camera-orbit'), target: 'auto auto auto', fov: 'auto' };
 
-  // ---------- titik label di model ----------
-  mv.insertAdjacentHTML('beforeend', D.HOTSPOTS.map((h, i) => `<button class="hotspot" slot="hotspot-${i}" data-i="${i}" data-position="${h.posisi}" data-normal="${h.normal}" aria-label="${esc(h.label)}">${i + 1}<span class="hotspot__label">${esc(h.label)}</span></button>`).join(''));
+  const CONTOH = { nama: 'Rumah contoh bentuk sederhana', file: '../models/rumah-contoh.glb', hotspots: D.HOTSPOTS, contoh: true };
+  let HS = [];
 
-  // ---------- daftar bagian rumah: klik untuk mengarahkan kamera ----------
-  $('#parts').innerHTML = D.HOTSPOTS.map((h, i) => `<li><button type="button" data-i="${i}"><span class="parts__n">${i + 1}</span>${esc(h.label)}</button></li>`).join('');
+  // ---------- titik label di model dan daftar bagian rumah ----------
+  function renderHotspots(list) {
+    HS = list;
+    mv.querySelectorAll('.hotspot').forEach((x) => x.remove());
+    mv.insertAdjacentHTML('beforeend', HS.map((h, i) => `<button class="hotspot" slot="hotspot-${i}" data-i="${i}" data-position="${esc(h.posisi)}" data-normal="${esc(h.normal || '0m 1m 0m')}" aria-label="${esc(h.label)}">${i + 1}<span class="hotspot__label">${esc(h.label)}</span></button>`).join(''));
+    $('#parts').innerHTML = HS.map((h, i) => `<li><button type="button" data-i="${i}"><span class="parts__n">${i + 1}</span>${esc(h.label)}</button></li>`).join('');
+    $('#card-parts').hidden = !HS.length;
+    $('#mv-labels').hidden = !HS.length;
+  }
   function focusPart(i) {
-    const h = D.HOTSPOTS[i];
+    const h = HS[i];
     mv.autoRotate = false; $('#mv-rotate').setAttribute('aria-pressed', 'false');
     mv.cameraTarget = h.posisi;
     mv.fieldOfView = '22deg';
     document.querySelectorAll('#parts button').forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.i) === i)));
     if (innerWidth < 860) $('.v3__stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+
+  // ---------- pilih model: hasil unggahan admin terdekat dari Vazza, atau model contoh ----------
+  const absUrl = (u) => (/^(https?:|blob:|data:|\/|\.\.\/)/.test(u) ? u : `/${u}`);
+  const jarak = ([la1, lo1], [la2, lo2]) => {
+    const r = Math.PI / 180, x = Math.sin(((la2 - la1) * r) / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin(((lo2 - lo1) * r) / 2) ** 2;
+    return 2 * 6371008.8 * Math.asin(Math.sqrt(x));
+  };
+  const fmtTgl = (t) => { const d = new Date(`${t}T00:00:00`); return Number.isNaN(+d) ? t : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }); };
+  function showModel(m) {
+    mv.src = absUrl(m.file);
+    if (m.poster) mv.poster = absUrl(m.poster);
+    mv.alt = `Model 3D ${m.nama}`;
+    renderHotspots(m.hotspots || []);
+    if (!m.contoh) {
+      const ak = m.akuisisi || {};
+      const nf = (v) => Number(v).toLocaleString('id-ID');
+      const rows = [
+        ['Objek', m.nama],
+        ['Format', 'glTF biner (.glb)'],
+        ['Ukuran berkas', '<span id="mv-size">-</span>'],
+        ak.tanggal && ['Tanggal pemotretan', esc(fmtTgl(ak.tanggal))],
+        ak.wahana && ['Wahana', esc(ak.wahana)],
+        ak.jumlah_foto && ['Jumlah foto', nf(ak.jumlah_foto)],
+        ak.gsd_cm && ['Resolusi (GSD)', `${nf(ak.gsd_cm)} cm/piksel`],
+        ak.jumlah_face && ['Jumlah face', nf(ak.jumlah_face)],
+        ['Pengolahan', esc(ak.software || 'Agisoft Metashape')],
+      ].filter(Boolean);
+      $('#model-info').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${k === 'Objek' ? esc(v) : v}</dd></div>`).join('');
+      $('#model-tag').textContent = 'fotogrametri';
+      $('#model-tag').classList.add('tag--ok');
+      $('#model-note').textContent = m.deskripsi || 'Model hasil pemotretan drone di lokasi, diolah dengan fotogrametri.';
+    }
+    fetch(mv.src, { method: 'HEAD' }).then((r) => {
+      const n = Number(r.headers.get('content-length'));
+      if (n && $('#mv-size')) $('#mv-size').textContent = n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1).replace('.', ',')} MB`;
+    }).catch(() => {});
+  }
+  fetch('/api/models', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    const dekat = (j?.data || [])
+      .filter((m) => m.file && Number.isFinite(m.lat) && Number.isFinite(m.lng))
+      .map((m) => ({ m, d: jarak(D.CENTER, [m.lat, m.lng]) }))
+      .filter((x) => x.d <= 3000)
+      .sort((x, y) => x.d - y.d)[0];
+    showModel(dekat ? dekat.m : CONTOH);
+  }).catch(() => showModel(CONTOH));
+
   $('#parts').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) focusPart(Number(b.dataset.i)); });
   mv.addEventListener('click', (e) => { const b = e.target.closest('.hotspot'); if (b) focusPart(Number(b.dataset.i)); });
 
@@ -43,10 +96,6 @@
     $('#mv-progress').classList.toggle('is-done', p >= 1);
   });
   mv.addEventListener('error', () => { $('#mv-hint').textContent = 'Model 3D gagal dimuat. Coba muat ulang halaman.'; });
-  fetch(mv.src, { method: 'HEAD' }).then((r) => {
-    const n = Number(r.headers.get('content-length'));
-    if (n) $('#mv-size').textContent = n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1).replace('.', ',')} MB`;
-  }).catch(() => {});
 
   // ---------- acuan tipe Pearl & kredit ----------
   const u = D.UNITS.find((x) => x.unggulan) || D.UNITS[0];

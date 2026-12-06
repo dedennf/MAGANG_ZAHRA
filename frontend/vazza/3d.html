@@ -30,7 +30,7 @@
 
   <main class="v3">
     <section class="v3__stage" aria-label="Penampil model 3D">
-      <model-viewer id="mv" src="../models/rumah-contoh.glb" alt="Model 3D rumah contoh Vazza Living" camera-controls auto-rotate auto-rotate-delay="2000" rotation-per-second="14deg" shadow-intensity="1" shadow-softness=".8" exposure="1" environment-image="neutral" ar ar-modes="webxr scene-viewer quick-look" camera-orbit="35deg 72deg auto" interaction-prompt="auto" touch-action="pan-y">
+      <model-viewer id="mv" alt="Model 3D rumah contoh Vazza Living" camera-controls auto-rotate auto-rotate-delay="2000" rotation-per-second="14deg" shadow-intensity="1" shadow-softness=".8" exposure="1" environment-image="neutral" ar ar-modes="webxr scene-viewer quick-look" camera-orbit="35deg 72deg auto" interaction-prompt="auto" touch-action="pan-y">
         <button slot="ar-button" class="btn btn--primary v3__ar">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 2.3L5.4 8 12 11.7 18.6 8 12 4.3ZM5 9.7v6.1l6 3.4v-6.2L5 9.7Zm14 0-6 3.3v6.2l6-3.4V9.7Z"/></svg>
           Lihat di ruanganmu (AR)
@@ -49,21 +49,21 @@
     </section>
 
     <aside class="v3__info" id="info" aria-label="Informasi model">
-      <div class="card">
+      <div class="card" id="card-parts">
         <div class="card__head"><h2>Bagian rumah</h2><span class="hint">klik untuk melihat</span></div>
         <ol class="parts" id="parts"></ol>
       </div>
 
       <div class="card">
-        <div class="card__head"><h2>Tentang model</h2><span class="tag">sementara</span></div>
-        <dl class="kv">
+        <div class="card__head"><h2>Tentang model</h2><span class="tag" id="model-tag">sementara</span></div>
+        <dl class="kv" id="model-info">
           <div><dt>Objek</dt><dd>Rumah contoh bentuk sederhana</dd></div>
           <div><dt>Format</dt><dd>glTF biner (.glb)</dd></div>
           <div><dt>Ukuran berkas</dt><dd id="mv-size">-</dd></div>
           <div><dt>Status</dt><dd>Model sementara</dd></div>
           <div><dt>Rencana akhir</dt><dd>Fotogrametri drone, Agisoft Metashape</dd></div>
         </dl>
-        <p class="note">Model ini belum menggambarkan tipe Pearl secara persis. Bentuk dan ukurannya akan mengikuti hasil pemotretan drone di lokasi.</p>
+        <p class="note" id="model-note">Model ini belum menggambarkan tipe Pearl secara persis. Bentuk dan ukurannya akan mengikuti hasil pemotretan drone di lokasi.</p>
       </div>
 
       <div class="card">
