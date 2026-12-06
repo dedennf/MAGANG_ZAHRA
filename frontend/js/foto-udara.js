@@ -218,7 +218,28 @@
       }
       legenda = { min: round(lo), max: round(hi), satuan: 'm', warna: RAMP_DEM };
     } else {
-      const [r, g, b] = spp >= 3 ? [bands[0], bands[1], bands[2]] : [bands[0], bands[0], bands[0]];
+      let [r, g, b] = spp >= 3 ? [bands[0], bands[1], bands[2]] : [bands[0], bands[0], bands[0]];
+      const foto = fd.PhotometricInterpretation;
+      if (foto === 6 && spp >= 3 && bits === 8) {
+        // YCbCr: bawaan ekspor TIFF berkompresi JPEG (Metashape, GDAL). geotiff.js mengembalikan Y, Cb, Cr
+        // apa adanya, jadi harus diubah ke RGB (JFIF / ITU-R BT.601). Tanpa ini foto tampak hampir hitam putih.
+        const n = r.length, R = new Uint8ClampedArray(n), G = new Uint8ClampedArray(n), B = new Uint8ClampedArray(n);
+        for (let i = 0; i < n; i++) {
+          const y = r[i], cb = g[i] - 128, cr = b[i] - 128;
+          R[i] = Math.round(y + 1.402 * cr);
+          G[i] = Math.round(y - 0.344136 * cb - 0.714136 * cr);
+          B[i] = Math.round(y + 1.772 * cb);
+        }
+        [r, g, b] = [R, G, B];
+      } else if (foto === 3 && spp === 1 && fd.ColorMap) {
+        // gambar berpalet: indeks warna diterjemahkan lewat ColorMap (nilai 16 bit)
+        const cm = fd.ColorMap, m = cm.length / 3, n = r.length;
+        const R = new Uint8Array(n), G = new Uint8Array(n), B = new Uint8Array(n);
+        for (let i = 0; i < n; i++) { const k = r[i]; R[i] = cm[k] >> 8; G[i] = cm[m + k] >> 8; B[i] = cm[2 * m + k] >> 8; }
+        [r, g, b] = [R, G, B];
+      } else if (foto === 5) {
+        throw new FotoUdaraError('Warna file ini memakai CMYK. Ekspor ulang ortomosaik dalam RGB.');
+      }
       const alpha = spp === 4 || spp === 2 ? bands[spp - 1] : null;
       let scale = (x) => x;
       if (bits > 8 || fmt === 3) {

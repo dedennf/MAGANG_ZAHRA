@@ -68,6 +68,27 @@ test('ortomosaik RGBA di UTM 48S: batas, warna, dan alpha terbaca benar', async 
   assert.equal(pixelAt(res, n - (n - s) * 0.02, w + (e - w) * 0.5)[3], 0);
 });
 
+test('ortomosaik YCbCr (ekspor TIFF berkompresi JPEG) dan berpalet tetap berwarna, bukan hitam putih', async () => {
+  const W = 80, H = 60, geo = { res: [0.5, 0.5], origin: [E0, N0], epsg: 32748 };
+  // merah murni (200,30,30) dan biru (30,30,200) dalam YCbCr JFIF
+  const ycc = ([R, G, B]) => [0.299 * R + 0.587 * G + 0.114 * B, 128 - 0.168736 * R - 0.331264 * G + 0.5 * B, 128 + 0.5 * R - 0.418688 * G - 0.081312 * B].map(Math.round);
+  const [kiri, kanan] = [ycc([200, 30, 30]), ycc([30, 30, 200])];
+  const band = (k) => Uint8Array.from({ length: W * H }, (_, i) => ((i % W) < W / 2 ? kiri : kanan)[k]);
+  const res = await FU.read(writeGeoTiff({ width: W, height: H, bands: [band(0), band(1), band(2)], photometric: 6, geo }), { GeoTIFF });
+  const [[s, w], [n, e]] = res.bounds, la = (s + n) / 2;
+  const dekat = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 2);
+  assert.ok(dekat(pixelAt(res, la, w + (e - w) * 0.25), [200, 30, 30, 255]), String(pixelAt(res, la, w + (e - w) * 0.25)));
+  assert.ok(dekat(pixelAt(res, la, w + (e - w) * 0.75), [30, 30, 200, 255]), String(pixelAt(res, la, w + (e - w) * 0.75)));
+
+  const cm = new Array(3 * 256).fill(0);
+  cm[1] = 200 * 257; cm[256 + 1] = 30 * 257; cm[512 + 1] = 30 * 257; // indeks 1 = merah
+  cm[2] = 30 * 257; cm[256 + 2] = 120 * 257; cm[512 + 2] = 40 * 257; // indeks 2 = hijau
+  const idx = Uint8Array.from({ length: W * H }, (_, i) => ((i % W) < W / 2 ? 1 : 2));
+  const pal = await FU.read(writeGeoTiff({ width: W, height: H, bands: [idx], photometric: 3, colorMap: cm, geo }), { GeoTIFF, jenis: 'ortho' });
+  assert.deepEqual(pixelAt(pal, la, w + (e - w) * 0.25), [200, 30, 30, 255]);
+  assert.deepEqual(pixelAt(pal, la, w + (e - w) * 0.75), [30, 120, 40, 255]);
+});
+
 test('DEM float32 EPSG:4326 dengan nodata -32767: legenda dan transparansi', async () => {
   const W = 120, H = 90;
   const v = new Float32Array(W * H);
