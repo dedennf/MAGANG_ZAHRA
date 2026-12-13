@@ -31,6 +31,13 @@ function keyProblem(key) {
 function explain(error, what) {
   const msg = String(error.message || error.error || error.code || error);
   const detail = ` (Detail saat ${what}: ${msg})`;
+  // Proyek gratis yang lama tidak dipakai di-pause Supabase. Permintaan lalu dijawab halaman HTML Cloudflare
+  // (mis. 526 dari hibernation-pool), bukan JSON. Jangan tampilkan HTML mentah ke admin.
+  if (/hibernation|project (is )?paused|<!doctype html|<html/i.test(msg)) {
+    const kode = (msg.match(/Error code (\d{3})/i) || msg.match(/\b(5\d\d):/) || [])[1];
+    return 'Proyek Supabase sedang di-pause (tidur karena lama tidak dipakai) atau belum bisa dihubungi. Buka dashboard Supabase, pilih proyeknya, klik "Restore project", tunggu beberapa menit sampai statusnya aktif, lalu muat ulang halaman ini.'
+      + ` (Detail saat ${what}: Supabase menjawab halaman error${kode ? ` ${kode}` : ''}${/hibernation/i.test(msg) ? ' dari hibernation pool' : ''})`;
+  }
   if (/invalid api key|invalid jwt|jwt|apikey|unauthorized|signature/i.test(msg)) {
     return 'Kunci Supabase ditolak. Pastikan SUPABASE_SERVICE_ROLE_KEY berisi kunci service_role atau secret (bukan anon/publishable) dari proyek yang sama dengan SUPABASE_URL.' + detail;
   }
