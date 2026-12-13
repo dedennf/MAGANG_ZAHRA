@@ -218,3 +218,13 @@ tr.is-muted td { opacity: .55; }
 .badge--ir1 { background: #e3f4ea; color: #22643f; }
 .badge--ir2 { background: #fff4d6; color: #7a4f00; }
 .badge--ir3 { background: #fde2e2; color: #9b1c1c; }
+
+/* ---------- pengaturan kamera dan rotasi model ---------- */
+.cam-set { display: grid; gap: .55rem; margin-top: .75rem; }
+.cam-h { margin: .5rem 0 0; font-size: .82rem; font-weight: 700; color: var(--ink); }
+.cam-h em { font-weight: 400; font-size: .76rem; margin-left: .3rem; }
+.cam-geser > span:first-child em { font-weight: 400; font-size: .76rem; }
+.cam-geser__baris { display: flex; align-items: center; gap: .6rem; }
+.f .cam-geser__baris input[type="range"]:not([type="checkbox"]):not([type="radio"]):not([type="file"]) { flex: 1; min-width: 0; padding: 0; border: 0; background: none; accent-color: var(--brand); height: 28px; }
+.f .cam-geser__baris input[type="number"]:not([type="checkbox"]):not([type="radio"]):not([type="file"]) { width: 5.5rem; flex: none; padding: .35rem .5rem; }
+.cam-geser__baris b { font-weight: 600; font-size: .8rem; color: var(--ink-2); min-width: 2.6rem; }

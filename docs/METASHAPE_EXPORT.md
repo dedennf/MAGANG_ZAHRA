@@ -26,9 +26,18 @@ Nama menu di bawah mengikuti Metashape versi 2.x. Di versi 1.x, langkah "Build P
    (tahan Ctrl/Cmd). Browser mengubahnya menjadi satu file `.glb` (tekstur ikut di dalamnya), menampilkan
    pratinjau, lalu mengunggahnya saat disimpan. Bila model diekspor dalam koordinat UTM 48S, lokasi model
    di peta terisi otomatis. Bila model tampil rebah, ganti *Arah atas model* ke sumbu Y.
-   Agar kamera di halaman 3D berputar mengelilingi rumah (bukan tengah seluruh area hasil foto), tekan
-   **Pilih titik putar dengan klik model** lalu klik objek utama. Putar dan perbesar pratinjau sampai pas,
-   lalu tekan **Simpan sudut pandang sekarang** sebelum menyimpan model.
+   Bagian **Kamera dan rotasi model** mengatur tampilan di halaman 3D, dan pratinjau langsung mengikuti:
+   - **Pusat sumbu putar**: tekan *Pilih pusat sumbu dengan klik model* lalu klik objek utama (misalnya atap
+     rumah), atau isi X, Y, Z (meter, koordinat model). Kamera lalu berputar mengelilingi titik itu,
+     bukan tengah seluruh area hasil foto. Kosongkan ketiganya untuk kembali ke tengah model.
+   - **Sudut kamera awal**: putar kiri-kanan, kemiringan pandang, jarak kamera, dan sudut lensa. Memutar
+     atau memperbesar pratinjau dengan mouse juga mengubah angka-angka ini.
+   - **Rotasi model**: memutar model pada sumbu X, Y, Z, misalnya kalau model tampil miring atau menghadap
+     ke arah yang salah. Pusat sumbu ikut berputar bersama model.
+   - **Putar otomatis**: kecepatan putar di halaman 3D dalam derajat per detik. Nilai minus memutar ke arah
+     sebaliknya, 0 membuat model diam.
+   - **Fit model** menampilkan seluruh model pas di layar. **Kembalikan otomatis** menghapus semua pengaturan.
+   Klik **Simpan model** untuk menerapkannya.
    Versi Metashape yang menyediakan **glTF Binary (*.glb)** juga bisa langsung diunggah sebagai satu file `.glb`.
 5. Batas penyimpanan online (paket gratis Supabase) 50 MB per file. Kalau lebih, kurangi face (langkah 2)
    atau perkecil ukuran tekstur saat **Workflow > Build Texture**, lalu ekspor ulang.

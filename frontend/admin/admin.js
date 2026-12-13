@@ -183,7 +183,7 @@
   // =======================================================
   // MODEL 3D
   // =======================================================
-  const mdl = { all: [], editing: null, hotspots: [], picking: false, localUrl: null, kamera: null, pilihPusat: false };
+  const mdl = { all: [], editing: null, hotspots: [], picking: false, localUrl: null, kamera: null, cam: null, pilihPusat: false };
   const formM = $('#form-model'), mv = $('#mv-admin');
   let pickerM;
 
@@ -205,7 +205,6 @@
   function openModel(m) {
     mdl.editing = m ? m.id : null;
     mdl.hotspots = m ? structuredClone(m.hotspots || []) : [];
-    mdl.kamera = m && m.kamera ? { ...m.kamera } : null;
     setPicking(false); setPilihPusat(false);
     formM.reset();
     mdl.siap = null; mdl.mengubah = false; mdl.giliran = (mdl.giliran || 0) + 1; if (mdl.worker) { mdl.worker.terminate(); mdl.worker = null; }
@@ -223,7 +222,7 @@
       formM.lat.value = CENTER[0]; formM.lng.value = CENTER[1]; formM.ak_software.value = 'Agisoft Metashape';
     }
     setModelSrc(m ? abs(m.file) : '');
-    renderHotspots(); terapkanKamera();
+    renderHotspots(); aturCamDari(m && m.kamera ? m.kamera : null);
     formM.hidden = false;
     if (!pickerM) {
       pickerM = makePicker($('#model-picker'), (lat, lng) => { formM.lat.value = r6(lat); formM.lng.value = r6(lng); });
@@ -271,7 +270,7 @@
     const fs = window.ObjKeGlb.pilahFile(formM.file.files);
     $('#model-atas-f').hidden = !fs.obj.length;
     if (!formM.file.files.length) return;
-    if (mdl.kamera) { mdl.kamera = null; terapkanKamera(); } // file baru, titik putar lama tidak berlaku lagi
+    if (mdl.cam?.pusat) { mdl.cam.pusat = null; camBerubah(); } // file baru: titik pusat lama tidak berlaku, rotasi dan sudut tetap
     if (fs.glb) {
       mdl.siap = fs.glb;
       const u = URL.createObjectURL(fs.glb); setModelSrc(u); mdl.localUrl = u;
@@ -346,50 +345,96 @@
     if (!mv.src) return toast('Pilih file model dulu.', 'err');
     setPicking(!mdl.picking);
   });
-  // ---- titik putar kamera: model berputar mengelilingi objek utama ----
-  function terapkanKamera() {
-    const k = mdl.kamera || {};
-    mv.cameraTarget = k.target || 'auto auto auto';
-    mv.cameraOrbit = k.orbit || '35deg 70deg auto';
-    mv.fieldOfView = k.fov || 'auto';
-    $('#cam-status').textContent = k.target
-      ? `Titik putar: ${k.target}${k.orbit ? `, sudut pandang ${k.orbit}` : ''}.`
-      : 'Otomatis: kamera berputar di tengah seluruh model.';
+  // ---- kamera dan rotasi model: pusat sumbu, sudut awal, rotasi, putar otomatis ----
+  // mdl.cam berisi angka (lihat js/kamera-model.js). mdl.kamera = null artinya semua otomatis.
+  const KM = window.KameraModel;
+  const camBawaan = () => KM.dariData(null);
+  const camKontrol = (k) => $$(`[data-cam="${k}"], [data-cam-num="${k}"]`, formM);
+  const nilaiCam = (k) => (k === 'rx' ? mdl.cam.rot[0] : k === 'ry' ? mdl.cam.rot[1] : k === 'rz' ? mdl.cam.rot[2] : mdl.cam[k]);
+  /** Tulis angka mdl.cam ke slider dan kotak angka. Jarak/lensa otomatis memakai nilai pratinjau saat ini. */
+  function tulisKontrol() {
+    const o = mv.loaded ? mv.getCameraOrbit() : null;
+    ['theta', 'phi', 'radius', 'fov', 'rx', 'ry', 'rz', 'putar'].forEach((k) => {
+      let v = nilaiCam(k);
+      if (v == null && o) v = k === 'radius' ? o.radius : mv.getFieldOfView();
+      camKontrol(k).forEach((el) => { el.value = v == null ? '' : Number(v.toFixed(k === 'radius' ? 2 : 1)); });
+    });
+    $$('[data-cam-pusat]', formM).forEach((el, i) => { el.value = mdl.cam.pusat ? Number(mdl.cam.pusat[i].toFixed(3)) : ''; });
+    const pz = mdl.cam.pusat;
+    $('#cam-status').textContent = !mdl.kamera ? 'Otomatis: kamera berputar di tengah seluruh model, model tidak diputar.'
+      : `Pusat sumbu ${pz ? pz.map((v) => v.toFixed(2)).join(', ') + ' m' : 'otomatis (tengah model)'}, rotasi model ${mdl.cam.rot.map((v) => `${Math.round(v)}°`).join(' / ')}, putar otomatis ${mdl.cam.putar}°/detik.`;
   }
+  /** Terapkan mdl.cam ke pratinjau. */
+  function terapkanKamera() {
+    const v = KM.keViewer(mdl.cam);
+    mv.orientation = v.orientasi;
+    mv.cameraTarget = v.target;
+    mv.cameraOrbit = v.orbit;
+    mv.fieldOfView = v.fov;
+    if (mv.loaded && (v.target.startsWith('auto') || mdl.cam.radius == null)) mv.updateFraming?.();
+    mv.jumpCameraToGoal?.();
+    tulisKontrol();
+  }
+  function aturCamDari(k) { mdl.cam = KM.dariData(k); mdl.kamera = k ? KM.keData(mdl.cam) : null; terapkanKamera(); }
+  function camBerubah() { mdl.kamera = KM.keData(mdl.cam); terapkanKamera(); }
+  // slider dan kotak angka saling mengikuti
+  ['theta', 'phi', 'radius', 'fov', 'rx', 'ry', 'rz', 'putar'].forEach((k) => camKontrol(k).forEach((el) => el.addEventListener('input', () => {
+    const v = parseFloat(el.value);
+    if (!Number.isFinite(v)) return;
+    if (k[0] === 'r' && k.length === 2) mdl.cam.rot[{ rx: 0, ry: 1, rz: 2 }[k]] = v; else mdl.cam[k] = v;
+    // sudut kamera hanya tersimpan bersama jaraknya: ambil jarak pratinjau saat ini bila masih otomatis
+    if ((k === 'theta' || k === 'phi') && mdl.cam.radius == null && mv.loaded) mdl.cam.radius = Number(mv.getCameraOrbit().radius.toFixed(2));
+    camBerubah();
+  })));
+  $$('[data-cam-pusat]', formM).forEach((el) => el.addEventListener('input', () => {
+    const p = $$('[data-cam-pusat]', formM).map((x) => parseFloat(x.value));
+    if (p.every(Number.isFinite)) mdl.cam.pusat = p;
+    else if ($$('[data-cam-pusat]', formM).every((x) => x.value === '')) mdl.cam.pusat = null;
+    else return; // tunggu ketiga angka terisi
+    camBerubah();
+  }));
+  // memutar atau memperbesar pratinjau dengan mouse/jari ikut mengubah angka sudut kamera
+  mv.addEventListener('camera-change', (e) => {
+    if (e.detail?.source !== 'user-interaction') return;
+    const o = mv.getCameraOrbit();
+    mdl.cam.theta = KM.normal180(o.theta * 180 / Math.PI);
+    mdl.cam.phi = Number((o.phi * 180 / Math.PI).toFixed(1));
+    mdl.cam.radius = Number(o.radius.toFixed(2));
+    mdl.cam.fov = Number(mv.getFieldOfView().toFixed(1));
+    mdl.kamera = KM.keData(mdl.cam);
+    tulisKontrol();
+  });
+  mv.addEventListener('load', () => setTimeout(tulisKontrol, 60)); // isi jarak/lensa otomatis dari pratinjau
   function setPilihPusat(on) {
     mdl.pilihPusat = on;
     if (on) setPicking(false);
     $('#btn-cam-target').setAttribute('aria-pressed', String(on));
-    $('#btn-cam-target').textContent = on ? 'Klik objek utama... (batal)' : 'Pilih titik putar dengan klik model';
+    $('#btn-cam-target').textContent = on ? 'Klik objek utama... (batal)' : 'Pilih pusat sumbu dengan klik model';
     $('.mv-box').classList.toggle('is-picking', on || mdl.picking);
   }
   $('#btn-cam-target').addEventListener('click', () => {
     if (!mv.src) return toast('Pilih file model dulu.', 'err');
     setPilihPusat(!mdl.pilihPusat);
   });
-  $('#btn-cam-view').addEventListener('click', () => {
-    if (!mv.src || !mv.loaded) return toast('Tunggu pratinjau model selesai dimuat.', 'err');
-    const o = mv.getCameraOrbit(), t = mv.getCameraTarget();
-    const d = (r) => `${(r * 180 / Math.PI).toFixed(1)}deg`;
-    mdl.kamera = {
-      target: `${t.x.toFixed(3)}m ${t.y.toFixed(3)}m ${t.z.toFixed(3)}m`,
-      orbit: `${d(o.theta)} ${d(o.phi)} ${o.radius.toFixed(2)}m`,
-      fov: `${mv.getFieldOfView().toFixed(1)}deg`,
-    };
-    terapkanKamera();
-    toast('Sudut pandang disimpan. Klik "Simpan model" untuk menerapkannya.');
+  $('#btn-cam-reset').addEventListener('click', () => { setPilihPusat(false); aturCamDari(null); });
+  // fit: seluruh model terlihat pas di layar. Sudut putar dan rotasi model tetap, pusat sumbu kembali ke tengah model.
+  $('#btn-cam-fit').addEventListener('click', async () => {
+    if (!mv.src) return toast('Pilih file model dulu.', 'err');
+    setPilihPusat(false);
+    mdl.cam.pusat = null; mdl.cam.radius = null; mdl.cam.fov = null;
+    camBerubah();
+    await mv.updateFraming?.();
+    mv.jumpCameraToGoal?.();
+    setTimeout(tulisKontrol, 60);
   });
-  $('#btn-cam-reset').addEventListener('click', () => { mdl.kamera = null; setPilihPusat(false); terapkanKamera(); });
   mv.addEventListener('click', (e) => {
     if (!mdl.pilihPusat) return;
-    const hit = mv.positionAndNormalFromPoint(e.clientX, e.clientY);
+    const hit = mv.positionAndNormalFromPoint(e.clientX, e.clientY); // koordinat model
     if (!hit) return toast('Klik tepat di permukaan model.', 'err');
     const p = hit.position;
-    mdl.kamera = { ...(mdl.kamera || {}), target: `${p.x.toFixed(3)}m ${p.y.toFixed(3)}m ${p.z.toFixed(3)}m` };
-    delete mdl.kamera.orbit; delete mdl.kamera.fov; // sudut lama dihitung dari titik lama
+    mdl.cam.pusat = [p.x, p.y, p.z];
     setPilihPusat(false);
-    mv.cameraTarget = mdl.kamera.target;
-    $('#cam-status').textContent = `Titik putar: ${mdl.kamera.target}. Putar dan perbesar pratinjau, lalu klik "Simpan sudut pandang sekarang" bila perlu.`;
+    camBerubah();
   });
   mv.addEventListener('click', (e) => {
     if (!mdl.picking) return;

@@ -23,7 +23,8 @@
   function focusPart(i) {
     const h = HS[i];
     mv.autoRotate = false; $('#mv-rotate').setAttribute('aria-pressed', 'false');
-    mv.cameraTarget = h.posisi;
+    // posisi label ada di koordinat model: ikut diputar bila model diberi rotasi di admin
+    mv.cameraTarget = window.KameraModel ? window.KameraModel.labelKeTarget(h.posisi, START.orientasi) : h.posisi;
     mv.fieldOfView = '22deg';
     document.querySelectorAll('#parts button').forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.i) === i)));
     if (innerWidth < 860) $('.v3__stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -42,7 +43,13 @@
     START.target = k.target || 'auto auto auto';
     if (k.orbit) START.orbit = k.orbit;
     START.fov = k.fov || 'auto';
+    START.orientasi = k.orientasi || '0deg 0deg 0deg';
+    mv.orientation = START.orientasi; // rotasi model dari admin
     mv.cameraTarget = START.target; mv.cameraOrbit = START.orbit; mv.fieldOfView = START.fov;
+    // kecepatan dan arah putar otomatis dari admin (0 = model diam)
+    const putar = parseFloat(k.putar ?? '14');
+    mv.rotationPerSecond = `${Number.isFinite(putar) ? putar : 14}deg`;
+    if (putar === 0) { mv.autoRotate = false; $('#mv-rotate').setAttribute('aria-pressed', 'false'); }
     mv.src = absUrl(m.file);
     if (m.poster) mv.poster = absUrl(m.poster);
     mv.alt = `Model 3D ${m.nama}`;
@@ -88,6 +95,14 @@
   const toggle = (id, fn) => $(id).addEventListener('click', (e) => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', String(on)); fn(on); });
   toggle('#mv-labels', (on) => mv.classList.toggle('hide-hotspots', !on));
   toggle('#mv-rotate', (on) => { mv.autoRotate = on; });
+  // fit: pusatkan dan muatkan seluruh model di layar, sudut pandang saat ini dipertahankan
+  $('#mv-fit').addEventListener('click', async () => {
+    const o = mv.getCameraOrbit();
+    mv.cameraTarget = 'auto auto auto'; mv.fieldOfView = 'auto';
+    mv.cameraOrbit = `${o.theta}rad ${o.phi}rad auto`;
+    await mv.updateFraming?.();
+    document.querySelectorAll('#parts button').forEach((b) => b.removeAttribute('aria-current'));
+  });
   $('#mv-reset').addEventListener('click', () => {
     mv.cameraOrbit = START.orbit; mv.cameraTarget = START.target; mv.fieldOfView = START.fov;
     document.querySelectorAll('#parts button').forEach((b) => b.removeAttribute('aria-current'));
