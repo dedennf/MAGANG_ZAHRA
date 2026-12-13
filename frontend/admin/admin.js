@@ -61,6 +61,9 @@
     $('#toasts').appendChild(t);
     setTimeout(() => t.remove(), type === 'err' ? 7000 : 3500);
   }
+  // Error tak terduga jangan sampai diam-diam: tampilkan sebagai pesan merah supaya tombol tidak terasa mati.
+  window.addEventListener('error', (e) => { if (e.message) toast(`Terjadi kesalahan di halaman: ${e.message}`, 'err'); });
+  window.addEventListener('unhandledrejection', (e) => { const m = e.reason?.message || String(e.reason || ''); if (m) toast(`Terjadi kesalahan: ${m}`, 'err'); });
   const fail = (el) => (e) => { if (el) el.textContent = e.message; toast(e.message, 'err'); };
   const num = (v) => { const s = String(v ?? '').trim(); return s === '' ? null : s; };
 
@@ -205,7 +208,8 @@
     mdl.kamera = m && m.kamera ? { ...m.kamera } : null;
     setPicking(false); setPilihPusat(false);
     formM.reset();
-    mdl.siap = null; konvStatus(''); $('#model-atas-f').hidden = true;
+    mdl.siap = null; mdl.mengubah = false; mdl.giliran = (mdl.giliran || 0) + 1; if (mdl.worker) { mdl.worker.terminate(); mdl.worker = null; }
+    konvStatus(''); $('#model-atas-f').hidden = true;
     $('#model-error').textContent = '';
     $('#model-form-title').textContent = m ? `Ubah ${m.nama}` : 'Tambah model';
     $('#btn-del-model').hidden = !m;
@@ -236,8 +240,33 @@
   }
   // ---- file model: .glb langsung, atau .obj + .mtl + tekstur diubah dulu menjadi .glb ----
   const konvStatus = (html, err) => { const el = $('#model-konversi'); el.hidden = !html; el.innerHTML = html || ''; el.className = `f--wide small${err ? ' form-error' : ''}`; };
+  /**
+   * Ubah OBJ di Web Worker agar halaman tidak membeku (model Metashape bisa jutaan segitiga).
+   * Kalau browser tidak mendukung worker, kembali diubah di halaman ini.
+   */
+  function konversiObj(fs, atasZ) {
+    if (typeof Worker === 'undefined') {
+      return (async () => {
+        const gambar = {};
+        for (const g of fs.gambar) gambar[g.name] = new Uint8Array(await g.arrayBuffer());
+        const [obj, mtl] = await Promise.all([fs.obj[0].arrayBuffer(), fs.mtl[0] ? fs.mtl[0].text() : null]);
+        return window.ObjKeGlb.konversi({ obj, mtl, gambar, atasZ });
+      })();
+    }
+    return new Promise((resolve, reject) => {
+      const w = new Worker('../js/obj-ke-glb-worker.js');
+      mdl.worker = w;
+      const selesai = () => { w.terminate(); if (mdl.worker === w) mdl.worker = null; };
+      w.onmessage = (e) => { selesai(); e.data.ok ? resolve({ glb: e.data.glb, info: e.data.info }) : reject(new Error(e.data.message)); };
+      w.onerror = (e) => { e.preventDefault(); selesai(); reject(new Error(e.message || 'Pengubah OBJ berhenti. Kemungkinan memori browser tidak cukup untuk model sebesar ini.')); };
+      w.postMessage({ obj: fs.obj[0], mtl: fs.mtl[0] || null, gambar: fs.gambar, atasZ });
+    });
+  }
   async function siapkanModel() {
     mdl.siap = null;
+    mdl.mengubah = false;
+    if (mdl.worker) { mdl.worker.terminate(); mdl.worker = null; } // file diganti: hentikan konversi lama
+    const giliran = (mdl.giliran = (mdl.giliran || 0) + 1);
     konvStatus('');
     const fs = window.ObjKeGlb.pilahFile(formM.file.files);
     $('#model-atas-f').hidden = !fs.obj.length;
@@ -252,13 +281,13 @@
       return;
     }
     if (fs.obj.length !== 1) { konvStatus(fs.obj.length ? 'Pilih satu file .obj saja.' : 'Belum ada file .glb atau .obj di antara file yang dipilih.', true); return; }
-    konvStatus('Mengubah OBJ menjadi GLB... (model besar bisa butuh beberapa detik)');
-    await new Promise((r) => setTimeout(r, 30));
+    const mbObj = fs.obj[0].size / 1048576;
+    konvStatus(`Mengubah OBJ (${mbObj.toLocaleString('id-ID', { maximumFractionDigits: 0 })} MB) menjadi GLB... Model besar bisa butuh hingga satu menit. Halaman tetap bisa dipakai, tunggu sampai muncul "Siap diunggah".`);
+    mdl.mengubah = true;
     try {
-      const [obj, mtl] = await Promise.all([fs.obj[0].arrayBuffer(), fs.mtl[0] ? fs.mtl[0].text() : null]);
-      const gambar = {};
-      for (const g of fs.gambar) gambar[g.name] = new Uint8Array(await g.arrayBuffer());
-      const { glb, info } = window.ObjKeGlb.konversi({ obj, mtl, gambar, atasZ: formM.atas.value === 'z' });
+      const { glb, info } = await konversiObj(fs, formM.atas.value === 'z');
+      if (giliran !== mdl.giliran) return; // pengguna sudah memilih file lain
+      mdl.mengubah = false;
       const nama = fs.obj[0].name.replace(/\.obj$/i, '') + '.glb';
       mdl.siap = new File([glb], nama, { type: 'model/gltf-binary' });
       const u = URL.createObjectURL(mdl.siap); setModelSrc(u); mdl.localUrl = u;
@@ -281,7 +310,8 @@
       konvStatus(`Siap diunggah: ${esc(nama)}, ${info.segitiga.toLocaleString('id-ID')} segitiga, ${info.tekstur} tekstur, ukuran model ${info.ukuran.map((v) => v.toLocaleString('id-ID', { maximumFractionDigits: 1 })).join(' x ')} m, file ${mb >= 1 ? `${mb.toLocaleString('id-ID', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(glb.byteLength / 1024))} KB`}.${lokasi}`
         + (peringatan.length ? `<br><b class="form-error">${peringatan.join(' ')}</b>` : ''));
     } catch (err) {
-      mdl.siap = null;
+      if (giliran !== mdl.giliran) return;
+      mdl.siap = null; mdl.mengubah = false;
       konvStatus(`OBJ belum bisa diubah: ${esc(err.message)}`, true);
     }
   }
@@ -390,6 +420,7 @@
     e.preventDefault();
     $('#model-error').textContent = '';
     const f = formM;
+    if (mdl.mengubah) { $('#model-error').textContent = 'File OBJ masih diubah menjadi GLB. Tunggu sampai keterangan di bawah pilihan file menulis "Siap diunggah", lalu klik Simpan lagi.'; return; }
     if (f.file.files.length && !mdl.siap) { $('#model-error').textContent = 'File model belum siap. Periksa keterangan di bawah pilihan file.'; return; }
     if (!mdl.editing && !mdl.siap) { $('#model-error').textContent = 'File model (.glb atau .obj + .mtl + tekstur) wajib dipilih.'; return; }
     const data = {
