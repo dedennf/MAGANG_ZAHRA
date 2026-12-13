@@ -36,7 +36,10 @@
       x.open(t.upload.method || 'PUT', t.upload.url);
       x.withCredentials = !!t.upload.sameOrigin;
       Object.entries(t.upload.headers || {}).forEach(([k, v]) => x.setRequestHeader(k, v));
-      if (onProgress) x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+      if (onProgress) x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total, e.loaded, e.total);
+      // tanpa batas waktu, unggahan yang macet terlihat seperti tombol yang tidak bereaksi
+      x.timeout = Math.max(120000, (file.size / 1048576) * 20000); // minimal 2 menit, 20 detik per MB
+      x.ontimeout = () => reject(new Error(`Unggahan terlalu lama dan dihentikan (${(file.size / 1048576).toFixed(1)} MB). Periksa koneksi internet, atau perkecil file model lalu coba lagi.`));
       x.onload = () => {
         if (x.status >= 200 && x.status < 300) return resolve();
         let d = null; try { d = JSON.parse(x.responseText); } catch { /* kosong */ }
@@ -44,7 +47,9 @@
         const why = d?.error || d?.message || `status ${x.status}`;
         reject(new Error(/exceeded|too large|maximum allowed size/i.test(why) ? 'File terlalu besar untuk penyimpanan online (batas paket gratis Supabase 50 MB per file).' : `Gagal mengunggah: ${why}`));
       };
-      x.onerror = () => reject(new Error('Koneksi terputus saat mengunggah.'));
+      x.onerror = () => reject(new Error(file.size > 50 * 1048576
+        ? `Unggahan ditolak penyimpanan online. File ${(file.size / 1048576).toFixed(1)} MB melebihi batas paket gratis Supabase 50 MB per file.`
+        : 'Koneksi terputus saat mengunggah. Periksa internet lalu coba lagi.'));
       x.send(file);
     });
     return t;
@@ -241,6 +246,9 @@
     if (fs.glb) {
       mdl.siap = fs.glb;
       const u = URL.createObjectURL(fs.glb); setModelSrc(u); mdl.localUrl = u;
+      const mbG = fs.glb.size / 1048576;
+      konvStatus(`Siap diunggah: ${esc(fs.glb.name)}, file ${mbG >= 1 ? `${mbG.toLocaleString('id-ID', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(fs.glb.size / 1024))} KB`}.`
+        + (mbG > 50 ? '<br><b class="form-error">Ukuran lebih dari 50 MB, akan ditolak penyimpanan online (paket gratis Supabase). Kurangi jumlah segitiga di Metashape (Tools > Mesh > Decimate Mesh) atau perkecil tekstur, lalu ekspor ulang.</b>' : ''));
       return;
     }
     if (fs.obj.length !== 1) { konvStatus(fs.obj.length ? 'Pilih satu file .obj saja.' : 'Belum ada file .glb atau .obj di antara file yang dipilih.', true); return; }
@@ -391,20 +399,37 @@
       hotspots: mdl.hotspots,
       kamera: mdl.kamera,
     };
-    const bar = $('#model-progress'); bar.hidden = false;
-    const prog = (p) => { $('span', bar).style.width = p * 100 + '%'; };
+    const bar = $('#model-progress'), info = $('#model-status'), tombol = $('button[type=submit]', formM);
+    const fmtMB = (b) => (b / 1048576).toLocaleString('id-ID', { maximumFractionDigits: 1 });
+    const prog = (p, sudah, total) => {
+      $('span', bar).style.width = p * 100 + '%';
+      info.textContent = `Mengunggah file model ${fmtMB(sudah)} dari ${fmtMB(total)} MB (${Math.round(p * 100)}%)... jangan tutup halaman ini.`;
+    };
+    if (mdl.siap && mdl.siap.size > 50 * 1048576 && !confirm(`File model ${fmtMB(mdl.siap.size)} MB, melebihi batas 50 MB penyimpanan online gratis Supabase sehingga kemungkinan besar ditolak. Tetap coba unggah?`)) {
+      $('#model-error').textContent = `File model ${fmtMB(mdl.siap.size)} MB terlalu besar. Kecilkan dulu di Metashape (Decimate Mesh, tekstur 4096) lalu ekspor ulang.`;
+      return;
+    }
+    bar.hidden = false; tombol.disabled = true; info.hidden = false; info.textContent = 'Menyiapkan unggahan...';
     try {
       const cur = mdl.all.find((m) => m.id === mdl.editing);
       data.file = mdl.siap ? (await uploadFile(mdl.siap, 'model', prog)).url : cur?.file;
+      if (f.poster.files[0]) info.textContent = 'Mengunggah gambar poster...';
       data.poster = f.poster.files[0] ? (await uploadFile(f.poster.files[0], 'poster')).url : (cur?.poster || null);
+      info.textContent = 'Memeriksa file dan menyimpan data model...';
       const url = mdl.editing ? `/models/${encodeURIComponent(mdl.editing)}` : '/models';
       const saved = await api(mdl.editing ? 'PUT' : 'POST', url, data);
       toast('Model disimpan.');
       await loadModels();
       openModel(saved);
     } catch (err) { $('#model-error').textContent = err.message; toast(err.message, 'err'); }
-    finally { bar.hidden = true; $('span', bar).style.width = 0; }
+    finally { bar.hidden = true; $('span', bar).style.width = 0; tombol.disabled = false; info.hidden = true; }
   });
+  // Isian yang ditolak browser (wajib kosong, format ID salah) biasanya hanya muncul sebagai gelembung kecil
+  // yang mudah terlewat. Tulis juga sebagai teks merah di dekat tombol simpan.
+  formM.addEventListener('invalid', (e) => {
+    const el = e.target, nama = el.closest('label')?.querySelector('span')?.textContent.replace('*', '').trim() || el.name;
+    $('#model-error').textContent = `Isian "${nama}" belum benar: ${el.validationMessage}`;
+  }, true);
   $('#btn-del-model').addEventListener('click', async () => {
     if (!confirm('Hapus model ini beserta filenya?')) return;
     try { await api('DELETE', `/models/${encodeURIComponent(mdl.editing)}`); formM.hidden = true; toast('Model dihapus.'); loadModels(); } catch (err) { fail()(err); }
