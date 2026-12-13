@@ -138,6 +138,17 @@ test('unggah model GLB: tolak file palsu, terima GLB asli, file tersaji', async 
   const pubM = (await call('GET', '/api/models')).body.data.find((m) => m.id === 'M-UJI');
   assert.deepEqual(pubM.kamera, kam);
   assert.equal((await call('PUT', '/api/admin/models/M-UJI', { nama: 'X', lat: -6.27, lng: 106.72, file: r.body.file, kamera: { target: 'atap' } })).status, 400);
+  // pusat sumbu (koordinat model), rotasi model, dan kecepatan putar otomatis
+  const kam2 = { pusat: '1m 2m 3m', target: '3m 2m -1m', orbit: '-40deg 60deg 22m', orientasi: '0deg 0deg 90deg', putar: '-20deg' };
+  const c2 = await call('PUT', '/api/admin/models/M-UJI', { nama: 'Rumah Uji 2', lat: -6.27, lng: 106.72, file: r.body.file, kamera: kam2 });
+  assert.equal(c2.status, 200, JSON.stringify(c2.body));
+  assert.deepEqual(c2.body.kamera, kam2);
+  // rotasi nol dan kecepatan bawaan tidak disimpan
+  const c3 = await call('PUT', '/api/admin/models/M-UJI', { nama: 'Rumah Uji 2', lat: -6.27, lng: 106.72, file: r.body.file, kamera: { orientasi: '0deg 0deg 0deg', putar: '14deg' } });
+  assert.equal(c3.body.kamera, null);
+  for (const salah of [{ orientasi: 'miring' }, { putar: '999deg' }, { pusat: '1 2' }]) {
+    assert.equal((await call('PUT', '/api/admin/models/M-UJI', { nama: 'X', lat: -6.27, lng: 106.72, file: r.body.file, kamera: salah })).status, 400, JSON.stringify(salah));
+  }
 
   assert.equal((await call('DELETE', '/api/admin/models/M-UJI')).status, 200);
   assert.equal((await fetch(fileUrl(r.body.file))).status, 404, 'file ikut terhapus');

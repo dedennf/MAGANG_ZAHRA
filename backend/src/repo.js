@@ -58,14 +58,24 @@ function rowToModel(r) {
 // tabel models di Supabase tidak perlu kolom baru. Di API ia tampil terpisah sebagai "kamera".
 function tanpaKamera(ak) { const o = { ...(ak || {}) }; delete o.kamera; return o; }
 const VEC = /^-?\d+(\.\d+)?(e-?\d+)?m? -?\d+(\.\d+)?(e-?\d+)?m? -?\d+(\.\d+)?(e-?\d+)?m?$/i;
-const ORBIT = /^-?\d+(\.\d+)?deg -?\d+(\.\d+)?deg \d+(\.\d+)?(e-?\d+)?m$/i;
+const ORBIT = /^-?\d+(\.\d+)?deg -?\d+(\.\d+)?deg (\d+(\.\d+)?(e-?\d+)?m|auto)$/i; // jarak "auto" = fit seluruh model
 const FOV = /^\d+(\.\d+)?deg$/i;
+const ORIENT = /^-?\d+(\.\d+)?deg -?\d+(\.\d+)?deg -?\d+(\.\d+)?deg$/i; // "roll pitch yaw" rotasi model
+const PUTAR = /^-?\d+(\.\d+)?deg$/i; // kecepatan putar otomatis per detik
 function cleanKamera(k) {
   if (!k || typeof k !== 'object') return null;
   const t = String(k.target || '').trim(), o = String(k.orbit || '').trim(), f = String(k.fov || '').trim();
   if (t && !VEC.test(t)) throw new ValidationError('Titik putar kamera tidak valid (format: "x y z" dalam meter).');
+  const pz = String(k.pusat || '').trim(), ori = String(k.orientasi || '').trim(), pt = String(k.putar || '').trim();
+  if (pz && !VEC.test(pz)) throw new ValidationError('Pusat sumbu putar tidak valid (format: "x y z" dalam meter).');
+  if (ori && !ORIENT.test(ori)) throw new ValidationError('Rotasi model tidak valid (format: "0deg 0deg 0deg").');
+  if (pt && (!PUTAR.test(pt) || Math.abs(parseFloat(pt)) > 360)) throw new ValidationError('Kecepatan putar otomatis harus antara -360 dan 360 derajat per detik.');
   const out = {};
   if (t) out.target = t;
+  if (pz) out.pusat = pz;
+  // rotasi nol dan kecepatan bawaan tidak perlu disimpan
+  if (ori && ori.split(/\s+/).some((v) => parseFloat(v) !== 0)) out.orientasi = ori;
+  if (pt && parseFloat(pt) !== 14) out.putar = pt;
   if (ORBIT.test(o)) out.orbit = o;
   if (FOV.test(f)) out.fov = f;
   return Object.keys(out).length ? out : null;

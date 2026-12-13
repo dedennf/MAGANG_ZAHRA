@@ -154,7 +154,7 @@ npm start</pre>
             </div>
             <div class="stack">
               <div class="mv-box">
-                <model-viewer id="mv-admin" camera-controls min-camera-orbit="auto auto 0.5m" max-camera-orbit="auto auto 2000m" touch-action="pan-y" shadow-intensity="1" environment-image="neutral" alt="Pratinjau model"></model-viewer>
+                <model-viewer id="mv-admin" camera-controls disable-pan zoom-sensitivity="0.35" interpolation-decay="90" min-camera-orbit="auto auto 0.5m" max-camera-orbit="auto auto 2000m" touch-action="pan-y" shadow-intensity="1" environment-image="neutral" alt="Pratinjau model"></model-viewer>
                 <p class="mv-box__hint" id="mv-hint">Pilih file .glb untuk melihat pratinjau.</p>
               </div>
               <fieldset class="fs"><legend>Label pada model</legend>
@@ -162,12 +162,38 @@ npm start</pre>
                 <button class="btn btn--ghost btn--sm" type="button" id="btn-add-hotspot" aria-pressed="false">+ Tambah label dengan klik model</button>
                 <ol class="hs-list" id="hs-list"></ol>
               </fieldset>
-              <fieldset class="fs"><legend>Titik putar kamera</legend>
-                <p class="muted small">Klik objek utama (misalnya atap rumah) supaya model berputar mengelilinginya di halaman 3D. Setelah itu putar dan perbesar pratinjau sampai pas, lalu simpan sudut pandangnya.</p>
+              <fieldset class="fs"><legend>Kamera dan rotasi model</legend>
+                <p class="muted small">Pratinjau di atas langsung mengikuti setiap perubahan. Memutar atau memperbesar pratinjau dengan mouse juga mengubah angka sudut kamera. Klik "Simpan model" untuk menerapkannya di halaman 3D.</p>
                 <div class="btn-row">
-                  <button class="btn btn--ghost btn--sm" type="button" id="btn-cam-target" aria-pressed="false">Pilih titik putar dengan klik model</button>
-                  <button class="btn btn--ghost btn--sm" type="button" id="btn-cam-view">Simpan sudut pandang sekarang</button>
+                  <button class="btn btn--ghost btn--sm" type="button" id="btn-cam-target" aria-pressed="false">Pilih pusat sumbu dengan klik model</button>
+                  <button class="btn btn--ghost btn--sm" type="button" id="btn-cam-fit">Fit model (tampilkan seluruh model)</button>
                   <button class="icon-btn" type="button" id="btn-cam-reset">Kembalikan otomatis</button>
+                </div>
+                <div class="cam-set">
+                  <h4 class="cam-h">Pusat sumbu putar <em class="muted">meter, koordinat model. Kosongkan semua untuk tengah model otomatis.</em></h4>
+                  <div class="form-grid form-grid--3">
+                    <label class="f"><span>X</span><input type="number" step="any" data-cam-pusat="0" placeholder="otomatis" /></label>
+                    <label class="f"><span>Y (tinggi)</span><input type="number" step="any" data-cam-pusat="1" placeholder="otomatis" /></label>
+                    <label class="f"><span>Z</span><input type="number" step="any" data-cam-pusat="2" placeholder="otomatis" /></label>
+                  </div>
+                  <h4 class="cam-h">Sudut kamera awal</h4>
+                    <label class="f cam-geser"><span>Putar kiri-kanan</span>
+                      <span class="cam-geser__baris"><input type="range" data-cam="theta" min="-180" max="180" step="1" /><input type="number" data-cam-num="theta" min="-180" max="180" step="any" aria-label="Putar kiri-kanan (°)" /><b>°</b></span></label>
+                    <label class="f cam-geser"><span>Kemiringan pandang <em class="muted">0 = dari atas, 90 = sejajar tanah</em></span>
+                      <span class="cam-geser__baris"><input type="range" data-cam="phi" min="5" max="175" step="1" /><input type="number" data-cam-num="phi" min="5" max="175" step="any" aria-label="Kemiringan pandang (°)" /><b>°</b></span></label>
+                    <label class="f cam-geser"><span>Jarak kamera</span>
+                      <span class="cam-geser__baris"><input type="range" data-cam="radius" min="0.5" max="300" step="0.5" /><input type="number" data-cam-num="radius" min="0.5" max="300" step="any" aria-label="Jarak kamera (m)" /><b>m</b></span></label>
+                    <label class="f cam-geser"><span>Sudut lensa (zoom) <em class="muted">kecil = lebih dekat</em></span>
+                      <span class="cam-geser__baris"><input type="range" data-cam="fov" min="10" max="90" step="1" /><input type="number" data-cam-num="fov" min="10" max="90" step="any" aria-label="Sudut lensa (zoom) (°)" /><b>°</b></span></label>
+                  <h4 class="cam-h">Rotasi model</h4>
+                    <label class="f cam-geser"><span>Sumbu X: miring depan-belakang</span>
+                      <span class="cam-geser__baris"><input type="range" data-cam="rx" min="-180" max="180" step="1" /><input type="number" data-cam-num="rx" min="-180" max="180" step="any" aria-label="Sumbu X: miring depan-belakang (°)" /><b>°</b></span></label>
+                    <label class="f cam-geser"><span>Sumbu Y: arah hadap</span>
+                      <span class="cam-geser__baris"><input type="range" data-cam="ry" min="-180" max="180" step="1" /><input type="number" data-cam-num="ry" min="-180" max="180" step="any" aria-label="Sumbu Y: arah hadap (°)" /><b>°</b></span></label>
+                    <label class="f cam-geser"><span>Sumbu Z: miring kiri-kanan</span>
+                      <span class="cam-geser__baris"><input type="range" data-cam="rz" min="-180" max="180" step="1" /><input type="number" data-cam-num="rz" min="-180" max="180" step="any" aria-label="Sumbu Z: miring kiri-kanan (°)" /><b>°</b></span></label>
+                    <label class="f cam-geser"><span>Putar otomatis di halaman 3D <em class="muted">minus = arah sebaliknya, 0 = diam</em></span>
+                      <span class="cam-geser__baris"><input type="range" data-cam="putar" min="-90" max="90" step="1" /><input type="number" data-cam-num="putar" min="-90" max="90" step="any" aria-label="Putar otomatis di halaman 3D (°/dtk)" /><b>°/dtk</b></span></label>
                 </div>
                 <p class="small" id="cam-status" aria-live="polite"></p>
               </fieldset>
@@ -424,6 +450,7 @@ npm start</pre>
   <script src="../js/foto-udara.js"></script>
   <script src="../js/inarisk-ambil.js"></script>
   <script src="../js/obj-ke-glb.js"></script>
+  <script src="../js/kamera-model.js"></script>
   <script src="admin.js"></script>
 </body>
 </html>
