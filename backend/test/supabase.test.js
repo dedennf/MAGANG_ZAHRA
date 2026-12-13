@@ -44,4 +44,10 @@ test('Supabase: salah isi URL atau kunci langsung diberi pesan yang jelas', () =
   assert.match(explain({ message: 'TypeError: fetch failed' }, 'x'), /Project URL/);
   assert.match(explain({ message: 'new row violates row-level security policy' }, 'x'), /anon/);
   assert.match(explain({ message: 'permission denied for table settings' }, 'cek tabel'), /schema\.sql.*Detail saat cek tabel: permission denied/);
+  // proyek di-pause: Supabase menjawab halaman HTML Cloudflare, pesan harus ringkas dan tanpa HTML
+  const html = '<!DOCTYPE html><html><head><title>supabase.co | 526: Invalid SSL certificate</title></head><body>Error code 526 ... x.hibernation-pool-ap-southeast-1.supabase.com</body></html>';
+  const pesan = explain({ message: html }, 'cek tabel');
+  assert.match(pesan, /di-pause.*Restore project/);
+  assert.match(pesan, /error 526 dari hibernation pool/);
+  assert.doesNotMatch(pesan, /<html|<!DOCTYPE/i);
 });
